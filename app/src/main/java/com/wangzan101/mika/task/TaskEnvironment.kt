@@ -8,9 +8,7 @@ import com.wangzan101.mika.core.model.ModelSession
 import com.wangzan101.mika.settings.DecisionSettings
 import com.wangzan101.mika.settings.ModelChoice
 import com.wangzan101.mika.settings.ProviderStore
-import com.wangzan101.mika.settings.lightFallbackChain
 import com.wangzan101.mika.settings.modelFor
-import com.wangzan101.mika.settings.visionFallbackChain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -34,15 +32,7 @@ class TaskEnvironment {
 
     /** 主模型来自设置里的模型配置;测试可换成脚本模型。 */
     @Volatile var modelFactory: (Context, ModelSession) -> ChatModel? = defaultModelFactory
-    /** 轻量模型(列成功标准等);为空时由主模型兼任。测试换主模型时一并换掉,免得调到设置里的真模型。 */
-    @Volatile var lightModelFactory: (Context, ModelSession) -> ChatModel? = defaultLightModelFactory
-    /** 视觉模型(核查时看截图);设置里没有能看图的模型时为空。 */
-    @Volatile var visionModelFactory: (Context, ModelSession) -> ChatModel? = defaultVisionModelFactory
-    /** 视觉模型备援链 */
-    @Volatile var visionFallbackFactory: (Context, ModelSession) -> List<ChatModel> = defaultVisionFallbackFactory
-    /** 轻量模型备援链 */
-    @Volatile var lightFallbackFactory: (Context, ModelSession) -> List<ChatModel> = defaultLightFallbackFactory
-    /** 独立的决策接口,不占主/视觉/轻量用途。测试可注入;替换主模型时不隐式调用真实决策服务。 */
+    /** 独立的决策接口。测试可注入;替换主模型时不隐式调用真实决策服务。 */
     @Volatile var decisionModelFactory: (Context) -> DecisionModel? = defaultDecisionModelFactory
 
     fun decisionModel(context: Context): DecisionModel? =
@@ -60,23 +50,9 @@ class TaskEnvironment {
         mainEffort: String? = null,
     ): TaskModelSnapshot {
         if (modelFactory !== defaultModelFactory) {
-            return TaskModelSnapshot(
-                main = modelFactory(context, session),
-                light = if (lightModelFactory !== defaultLightModelFactory) lightModelFactory(context, session) else null,
-                vision = if (visionModelFactory !== defaultVisionModelFactory) visionModelFactory(context, session) else null,
-                lightFallbacks = if (lightFallbackFactory !== defaultLightFallbackFactory) lightFallbackFactory(context, session).toList() else emptyList(),
-                visionFallbacks = if (visionFallbackFactory !== defaultVisionFallbackFactory) visionFallbackFactory(context, session).toList() else emptyList(),
-                routeLightSeparately = true,
-                conversationChoice = mainOverride,
-            )
+            return TaskModelSnapshot(main = modelFactory(context, session), conversationChoice = mainOverride)
         }
-        val captured = TaskModelSnapshot.capture(ProviderStore.get(context), session, mainOverride, mainEffort)
-        return captured.copy(
-            light = if (lightModelFactory !== defaultLightModelFactory) lightModelFactory(context, session) else captured.light,
-            vision = if (visionModelFactory !== defaultVisionModelFactory) visionModelFactory(context, session) else captured.vision,
-            lightFallbacks = if (lightFallbackFactory !== defaultLightFallbackFactory) lightFallbackFactory(context, session).toList() else captured.lightFallbacks,
-            visionFallbacks = if (visionFallbackFactory !== defaultVisionFallbackFactory) visionFallbackFactory(context, session).toList() else captured.visionFallbacks,
-        )
+        return TaskModelSnapshot.capture(ProviderStore.get(context), session, mainOverride, mainEffort)
     }
 
     /** 评测跑器用的钩子;产品里全是默认值。 */
@@ -89,10 +65,6 @@ class TaskEnvironment {
 
     companion object {
         val defaultModelFactory: (Context, ModelSession) -> ChatModel? = { c, s -> ProviderStore.get(c).modelFor(ModelRole.Main, s) }
-        val defaultLightModelFactory: (Context, ModelSession) -> ChatModel? = { c, s -> ProviderStore.get(c).modelFor(ModelRole.Light, s) }
-        val defaultVisionModelFactory: (Context, ModelSession) -> ChatModel? = { c, s -> ProviderStore.get(c).modelFor(ModelRole.Vision, s) }
-        val defaultVisionFallbackFactory: (Context, ModelSession) -> List<ChatModel> = { c, s -> ProviderStore.get(c).visionFallbackChain(s) }
-        val defaultLightFallbackFactory: (Context, ModelSession) -> List<ChatModel> = { c, s -> ProviderStore.get(c).lightFallbackChain(s) }
         val defaultDecisionModelFactory: (Context) -> DecisionModel? = { c -> DecisionSettings.get(c).createModel() }
 
         fun of(context: Context): TaskEnvironment = (context.applicationContext as Owner).tasks

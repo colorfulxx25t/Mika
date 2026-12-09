@@ -171,7 +171,7 @@ fun AppAccessScreen(
             if (!latest.available) return
             val pending = apps.filter { latest.classifications[it.first] == null }
             if (pending.isEmpty()) return
-            val model = app.providers.modelFor(ModelRole.Light) ?: app.providers.modelFor(ModelRole.Main)
+            val model = app.providers.modelFor(ModelRole.Main)
             if (model == null) {
                 failure = Failure(R.string.appaccess_error_no_model)
                 return

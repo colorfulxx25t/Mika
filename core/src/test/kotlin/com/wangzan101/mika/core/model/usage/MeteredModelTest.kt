@@ -25,7 +25,7 @@ import org.junit.Test
 
 class MeteredModelTest {
     private val user = listOf(Message(Role.User, listOf(Part.Text("hi")), Author.User))
-    private val source = UsageSource("p1", "服务商甲", "m1", UsagePurpose.of(ModelRole.Light))
+    private val source = UsageSource("p1", "服务商甲", "m1", UsagePurpose.of(ModelRole.Main))
     private val recorded = mutableListOf<Pair<UsageSource, Usage?>>()
     private val attempts = mutableListOf<Int>()
     private val sink = object : UsageSink {

@@ -59,7 +59,7 @@ class ModelSetupViewModel(
 
     init {
         // 别处(开发者选项等)改了存储时跟着更新
-        scope.launch { merge(store.providers, store.configs, store.roles, store.groups).collect { sync() } }
+        scope.launch { merge(store.providers, store.configs, store.roles).collect { sync() } }
         speech?.let { s -> scope.launch { s.choice.collect { sync() } } }
         stt?.let { controller -> scope.launch { controller.catalog.state.collect { sync() } } }
         // 登录在别处结束(通知上取消了)或界面重建前就开始了:跟着它的进度
@@ -117,7 +117,7 @@ class ModelSetupViewModel(
     internal fun snapshot(ui: ModelSetupUi): ModelSetupUi {
         val providers = store.providers.value
         return ui.copy(
-            providers = providers, configs = store.configs.value, roles = store.roles.value, groups = store.groups.value,
+            providers = providers, configs = store.configs.value, roles = store.roles.value,
             keyed = providers.filter { store.hasKey(it.id) }.map { it.id }.toSet(),
             providerKeyMap = providers.associate { it.id to store.providerKeys(it.id) },
             chatGptAccount = store.chatGptProvider()?.let { p ->

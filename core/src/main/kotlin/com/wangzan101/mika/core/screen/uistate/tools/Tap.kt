@@ -7,7 +7,6 @@ import com.wangzan101.mika.core.screen.uistate.ScreenSnapshot
 import com.wangzan101.mika.core.tool.ArgError
 import com.wangzan101.mika.core.tool.Args
 import com.wangzan101.mika.core.tool.COORD
-import com.wangzan101.mika.core.tool.LOCATED_REF
 import com.wangzan101.mika.core.tool.REF
 import com.wangzan101.mika.core.tool.Risk
 import com.wangzan101.mika.core.tool.SNAP
@@ -22,16 +21,10 @@ import com.wangzan101.mika.core.tool.str
 import com.wangzan101.mika.core.screen.uistate.toPx
 import com.wangzan101.mika.core.screen.uistate.DESCRIBED_ELEMENT
 import com.wangzan101.mika.core.screen.uistate.DESCRIBED_ROLE
-import com.wangzan101.mika.core.screen.vision.LOCATE_SCREEN_CHANGE
-import com.wangzan101.mika.core.screen.vision.hamming
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import com.wangzan101.mika.core.screen.uistate.action
-import com.wangzan101.mika.core.screen.uistate.described
 import com.wangzan101.mika.core.screen.uistate.lastOrSnapshot
 import com.wangzan101.mika.core.screen.uistate.lastSnapshot
-import com.wangzan101.mika.core.screen.uistate.located
-import com.wangzan101.mika.core.screen.uistate.locatedInfo
 import com.wangzan101.mika.core.screen.uistate.screen
 import com.wangzan101.mika.core.screen.uistate.session
 import com.wangzan101.mika.core.screen.uistate.withPortRef
@@ -58,7 +51,7 @@ internal class Tap(f: ScreenFamily) : ScreenTool(f, "tap") {
         )) }
 
     override suspend fun execute(a: Args, ctx: ToolContext): ToolExecution {
-        val ref = a.ref(located = true)
+        val ref = a.ref()
         val x = a.coord("x"); val y = a.coord("y")
         val clicks = a.int("clicks", 1, 2) ?: 1
         val holdMs = a.int("holdMs", HOLD_MIN_MS, HOLD_MAX_MS)?.toLong()
@@ -66,9 +59,6 @@ internal class Tap(f: ScreenFamily) : ScreenTool(f, "tap") {
         val target = a.str("target", max = 80)
         // 执行入口已把描述换成编号;走到这里还带着描述说明没经执行入口,不猜
         if (a.str(DESCRIBED_ELEMENT) != null) throw ArgError(DESCRIBED_ELEMENT, "could not be resolved to an element here; use ref+snapshotId")
-        if (ref == null && ctx.described && target == null) {
-            throw ArgError("target", "required for a coordinate tap after ${family.tool("describe")}: say what you are tapping")
-        }
         if (ref != null) {
             if (x != null || y != null) throw ArgError("x", "give either ref+snapshotId or x+y, not both")
         } else {
@@ -77,7 +67,6 @@ internal class Tap(f: ScreenFamily) : ScreenTool(f, "tap") {
         }
         val twice = clicks == 2
         if (ref != null) {
-            if (LOCATED_REF.matches(ref.first)) return tapLocated(ref.first, ref.second, twice, holdMs, ctx)
             return ctx.withPortRef(ref) { r ->
                 ctx.action(when {
                     holdMs != null -> ctx.screen.longPressRef(r!!.first, r.second, holdMs)
@@ -96,42 +85,13 @@ internal class Tap(f: ScreenFamily) : ScreenTool(f, "tap") {
         else -> ctx.screen.tapXY(x, y)
     }
 
-    /** 点 find_visually 找到的点:先重新截图,和找到时的画面差太多(或截不到)就不点。 */
-    private suspend fun tapLocated(ref: String, snapshotId: String, twice: Boolean, holdMs: Long?, ctx: ToolContext): ToolExecution {
-        val (x, y) = locatedPixel(ctx, ref, snapshotId) ?: return refExpired(Feedback["located_stale"], "located_stale")
-        val info = ctx.locatedInfo[ref]
-        val target = info?.target
-        val r = ctx.action(tapAt(ctx, x, y, twice, holdMs))
-        if (target == null || r.content["ok"] != JsonPrimitive(true)) return r
-        // 没佐证的点:点了有没有用只能看效果,提示里先说清楚
-        val hint = listOfNotNull(Feedback["located.unverified"].takeIf { info.unverified }, (r.content["hint"] as? JsonPrimitive)?.content)
-        val extra = mapOf("located" to JsonPrimitive(target)) +
-            (if (info.unverified) mapOf("unverifiedPoint" to JsonPrimitive(true)) else emptyMap()) +
-            (if (hint.isNotEmpty()) mapOf("hint" to JsonPrimitive(hint.joinToString(" "))) else emptyMap())
-        return ToolExecution(JsonObject(r.content + extra), changed = r.changed)
-    }
-
     override fun logTarget(o: JsonObject, r: ToolExecution, ctx: ToolContext): String =
         refTarget(o, r, ctx.lastSnapshot) ?: o.argStr("target") ?: "${o["x"]},${o["y"]}"
 }
 
-/**
- * find_visually 找到的点([ref] 是 @vN)此刻的像素位置:先重新截图,和找到时的画面差太多(或截不到)为 null,不往那里点。
- * 换算像素按此刻的一屏(读不到再退回最近一次)。
- */
-internal suspend fun locatedPixel(ctx: ToolContext, ref: String, snapshotId: String): Pair<Int, Int>? {
-    val (p, hash) = ctx.located.get(ref, snapshotId) ?: return null
-    val screen = ctx.screen
-    val png = if (screen.isProtected()) null else screen.screenshotPng()
-    if (png == null || hamming(ctx.config.vision!!.ops.aHash(png), hash) > LOCATE_SCREEN_CHANGE) return null
-    val s = ctx.session.peek() ?: ctx.lastOrSnapshot()
-    return toPx(p.x, s.width) to toPx(p.y, s.height)
-}
-
-/** 按编号操作时动作清单里写的对象:看图找到的点写它找的是什么,其余写元素的名字,都没有写编号。 */
+/** 按编号操作时动作清单里写的对象:写元素的名字,没有写编号。 */
 internal fun refTarget(o: JsonObject, r: ToolExecution, last: ScreenSnapshot?): String? = o.argStr("ref")?.let { ref ->
-    (r.content["located"] as? JsonPrimitive)?.content
-        ?: last?.elements?.firstOrNull { it.ref == ref }?.name?.takeIf(String::isNotBlank) ?: ref
+    last?.elements?.firstOrNull { it.ref == ref }?.name?.takeIf(String::isNotBlank) ?: ref
 }
 
 internal const val DESCRIBE_TAP = "Instead of ref+snapshotId: the element's visible text or accessible name, as shown on the screen. It must match exactly one element on the screen right now."

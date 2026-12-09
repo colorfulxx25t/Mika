@@ -53,8 +53,7 @@ class AndroidMiniAppHost(context: Context) : MiniAppHost {
     /** 和 [model] 同一个解析(轻量模型,没配用主模型):它一次请求的读超时加余量。 */
     override fun aiQuietMs(appId: String): Long {
         val providers = ProviderStore.get(app)
-        val read = if (providers.modelFor(ModelRole.Light) != null) providers.readTimeoutMsFor(ModelRole.Light)
-            else providers.readTimeoutMsFor(ModelRole.Main)
+        val read = providers.readTimeoutMsFor(ModelRole.Main)
         return (read ?: return MiniAppHost.DEFAULT_AI_QUIET_MS) + MiniAppHost.AI_QUIET_MARGIN_MS
     }
 
@@ -90,7 +89,7 @@ class AndroidMiniAppHost(context: Context) : MiniAppHost {
 
     private fun model(): ChatModel {
         val providers = ProviderStore.get(app)
-        return providers.modelFor(ModelRole.Light) ?: providers.modelFor(ModelRole.Main) ?: error("no model is set up")
+        return providers.modelFor(ModelRole.Main) ?: error("no model is set up")
     }
 
     private companion object {

@@ -353,4 +353,6 @@
     <string name="settings_search_empty">لا توجد إعدادات مطابقة</string>
     <string name="settings_splash_skip">تخطي إعلانات البدء</string>
     <string name="settings_splash_skip_sub">النقر على \"تخطي\" عندما يعرض تطبيق تفتحه إعلان بدء</string>
+    <string name="settings_grid_overlay">إظهار شبكة إحداثيات 0–999 على لقطات الشاشة</string>
+    <string name="settings_grid_overlay_note">ترسم شبكة إحداثيات خفيفة على النسخ المرسلة إلى النموذج ليتمكن من تحديد المواضع؛ تبقى الصور المحفوظة وأطر التسجيل كما هي.</string>
 </resources>

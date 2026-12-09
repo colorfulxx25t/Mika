@@ -9,10 +9,7 @@ import com.wangzan101.mika.core.screen.uistate.ActionResult
 import com.wangzan101.mika.core.screen.uistate.ScreenPort
 import com.wangzan101.mika.core.screen.uistate.UnseenField
 import com.wangzan101.mika.core.screen.uistate.Verification
-import com.wangzan101.mika.core.screen.vision.JvmTestImageOps
 import com.wangzan101.mika.core.screen.vision.LocScreen
-import com.wangzan101.mika.core.screen.vision.VisionService
-import com.wangzan101.mika.core.screen.vision.says
 import com.wangzan101.mika.core.screen.vision.uiEl
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -24,7 +21,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 往一点上打字、清空:树里的编号照旧,坐标和看图找到的 @vN 先点再粘贴,粘贴的核对就是点没点中的凭据。 */
+/** 往一点上打字、清空:树里的编号照旧,坐标先点再粘贴,粘贴的核对就是点没点中的凭据。 */
 class TypeAtPointTest {
     private class PointScreen(
         private val inner: LocScreen = LocScreen(listOf(uiEl("@e1", "WLAN", listOf(0, 100, 999, 160)))),
@@ -40,7 +37,7 @@ class TypeAtPointTest {
     private var seq = 0
     private fun call(name: String, args: String) = Part.ToolCall("t${++seq}", name, args)
     private fun JsonObject.s(k: String) = this[k]!!.jsonPrimitive.content
-    private fun d(s: PointScreen) = toolDispatcher(s, vision = VisionService(says(), JvmTestImageOps))
+    private fun d(s: PointScreen) = toolDispatcher(s, visionEnabled = true)
 
     @Test fun treeRefTypesDirectlyAsBefore() = runTest {
         val s = PointScreen()
@@ -85,27 +82,6 @@ class TypeAtPointTest {
         assertEquals(listOf("typeAt 540,2161 Draft"), screen.calls)
     }
 
-    @Test fun visionRefTypesAtTheFoundPoint() = runTest {
-        val s = PointScreen()
-        val d = d(s)
-        val found = d.execute(call("phone_find_visually", """{"target":"WLAN","text":"WLAN"}""")).content
-        val r = d.execute(call("phone_type_text", """{"text":"hi","ref":"${found.s("ref")}","snapshotId":"${found.s("snapshotId")}"}""")).content
-        assertEquals(r.toString(), "true", r.s("ok"))
-        assertEquals(listOf("typeAt 540,312 hi"), s.calls)
-        assertEquals("WLAN", r.s("located"))
-        // 清空同样接受一点
-        val c = d.execute(call("phone_clear_text", """{"x":10,"y":20}""")).content
-        assertEquals("true", c.s("ok"))
-        assertEquals("clearAt 11,48", s.calls.last())
-    }
-
-    @Test fun staleVisionRefIsNotTyped() = runTest {
-        val s = PointScreen()
-        val r = d(s).execute(call("phone_type_text", """{"text":"hi","ref":"@v9","snapshotId":"loc_x"}""")).content
-        assertEquals("ref_expired", r.s("error"))
-        assertTrue(s.calls.isEmpty())
-    }
-
     @Test fun refAndPointTogetherAreRejected() = runTest {
         val r = d(PointScreen()).execute(call("phone_type_text", """{"text":"hi","ref":"@e1","snapshotId":"s","x":1,"y":2}""")).content
         assertEquals("invalid_arguments", r.s("error"))
@@ -114,7 +90,6 @@ class TypeAtPointTest {
     @Test fun pointTypingJudgesTheTapToo() {
         fun args(s: String) = Json.parseToJsonElement(s).jsonObject
         assertTrue(IrreversibleDetector.needsCheck(GateTarget.Enter, args("""{"text":"hi","x":500,"y":900}""")))
-        assertTrue(IrreversibleDetector.needsCheck(GateTarget.Enter, args("""{"text":"hi","ref":"@v1","snapshotId":"loc_1"}""")))
         assertFalse(IrreversibleDetector.needsCheck(GateTarget.Enter, args("""{"text":"hi","ref":"@e1","snapshotId":"s1"}""")))
         // 那一点上是发送按钮:点它就按发送判
         val send = com.wangzan101.mika.core.screen.uistate.ScreenSnapshot("s1", "com.example.chat",

@@ -51,6 +51,7 @@ import com.wangzan101.mika.device.ui.DeviceAccessSection
 fun DuringWorkScreen(
     keepScreenOn: Boolean, onKeepScreenOn: (Boolean) -> Unit,
     muteTarget: Boolean, onMuteTarget: (Boolean) -> Unit,
+    gridOverlay: Boolean = true, onGridOverlay: (Boolean) -> Unit = {},
     parallel: ParallelSetting, onParallelMax: (Int) -> Unit, onBack: () -> Unit,
     pocketGuard: Boolean = false, onPocketGuard: (Boolean) -> Unit = {},
     pocketCompletionLock: Boolean = false, onPocketCompletionLock: (Boolean) -> Unit = {},
@@ -96,6 +97,13 @@ fun DuringWorkScreen(
                 modifier = Modifier.focusHighlightTarget(SettingsFocusKey.KEEP_SCREEN_ON),
             ) {
                 MikaSwitch(keepScreenOn, onKeepScreenOn, Modifier.testTag("work-keep-screen-on"))
+            }
+            ListRow(
+                MikaIcons.Photo, stringResource(R.string.settings_grid_overlay),
+                stringResource(R.string.settings_grid_overlay_note),
+                onClick = { onGridOverlay(!gridOverlay) },
+            ) {
+                MikaSwitch(gridOverlay, onGridOverlay, Modifier.testTag("work-grid-overlay"))
             }
             val pocketAvailable = remember { com.wangzan101.mika.pocket.PocketGuardManager.sensorsAvailable(context) }
             ListRow(

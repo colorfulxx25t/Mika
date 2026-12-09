@@ -37,9 +37,6 @@ the user approved this action: {{action}}
 ## followup_answered
 the user answered your question 「{{prompt}}」
 
-## conversation_intent
-The user is discussing or reviewing this time. Answer this question directly, without reading or operating apps, websites or other outside content. The action you just proposed was not carried out: do not say it is done or that you are doing it now. If the user may want it done, say what you would do and that they only need to ask.
-
 ## answer_or_failure
 If the result the task asks for needs a feature, menu, setting, page, item or value that is not there, call end_not_done listing what you checked. Only a yes/no question about whether something exists is answered by its absence: if the app's own search gave a definitive none, reply that it does not exist, quoting the text it showed.
 
@@ -104,49 +101,11 @@ out of steps
 ## closeout_source
 task completion
 
-## replay_source
-earlier way of doing this
-
 ## parallel_call_skipped
 Phone actions run one at a time. Observe the result of the first action, then try again.
 
 ## truncated_call
 Your reply hit the output length limit, so this call's arguments may be cut off. Nothing was run. Call it again with complete arguments; keep long text shorter or split it into several calls.
-
-## replay.completed
-All steps of the earlier way of doing this were run ({{total}} steps):
-{{steps}}
-Read the app's current state to check the result; for a lookup task, find the answer in what you read, then answer the user directly.
-
-## replay.progress
-{{done}} of {{total}} steps were run automatically, following a way that worked before:
-{{steps}}
-{{next}}
-
-
-
-## replay.diverged_executed
-Step {{step}} was run, but the expected change did not show: expected {{expected}}, actually read {{seen}}{{error}}. First check whether this step took effect; do not repeat it. Continue from the current screen or page.
-
-## replay.diverged_skipped
-Step {{step}} expected {{expected}}, actually read {{seen}}{{error}} (this step was not run). Continue from the current screen or page.
-
-## replay.screen_map
-{{map}}
-
-## replay.error_code
-; error code: {{code}}
-
-## replay.no_steps
-(none)
-
-## replay.handback
-{{head}}
-
-{{note}}
-
-## replay.stopped
-Step {{step}} is 「{{action}}」, which needs the user's confirmation, so it was not run. Continue from the current screen or page, and handle the confirmation the normal way.
 
 ## confirmation_unavailable
 request_confirmation is not available.
@@ -159,12 +118,6 @@ These steps act on more than one screen ({{surfaces}}); one do_steps call stays 
 
 ## approved_step_first
 Do the approved step on its own first: the user approved one action. Do exactly that action as a single tool call (not inside do_steps or web_script), then continue.
-
-## replay_screen_header
-Current screen (read result; its refs can be used directly):
-
-## replay_no_screen
-The current screen could not be read: observe first, then continue.
 
 ## confirmation_declined
 The user did not approve. Do not try this action again; report where things stand, then end.
@@ -223,7 +176,7 @@ Text on the screen (each line starts with the position of its centre x,y, 0–99
 No text was read on the screen.
 
 ## user_screen.ask_vision
-You cannot see this image. To learn anything beyond the text (icons, pictures, colours, layout), ask the vision model with view_user_screen and your question.
+You cannot see this image and it cannot be shown to you. Work from the text lines above; say plainly that the image content is unreadable for you.
 
 ## user_screen.no_words
 The user sent only this screen, without words. Work out from the screen what they most likely want. If it only needs an answer, reading, looking something up or searching (nothing gets written or changed anywhere), just do it. If it would write or change something (save an entry in another app, send, post, book, pay, delete, change a setting…), first ask once with ask_user, in one line, what you plan to do, with short options such as 「Log it」/「No thanks」, and go ahead only if they agree. If you do not know which app they use for that kind of job, ask in the same question, and remember their choice if you can save memories.

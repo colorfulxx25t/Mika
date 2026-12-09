@@ -225,7 +225,7 @@ class MiniApps private constructor(context: Context) {
         val todo = Suggestions.shouldDraft(entry, signals, now)
         if (todo.isEmpty()) return
         val providers = ProviderStore.get(app)
-        val model = providers.modelFor(ModelRole.Light) ?: providers.modelFor(ModelRole.Main) ?: return
+        val model = providers.modelFor(ModelRole.Main) ?: return
         val prompt = Suggestions.prompt(store.manifest(id), port.card(id).orEmpty(), todo, userWords = "")
         val reply = withTimeoutOrNull(DRAFT_TIMEOUT_MS) {
             // 提示里已经把名片和用户的话包好了，整段当一条消息发

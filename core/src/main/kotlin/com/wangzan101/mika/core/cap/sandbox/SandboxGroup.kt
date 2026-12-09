@@ -275,8 +275,7 @@ private fun output(text: String, place: Place? = null, authored: String? = null)
     Observation(ObsKind.Output, text, source = SANDBOX, place = place, authored = authored)
 
 /**
- * 用看图模型读一张工作区里的图。主模型看不到图、但设置里配了看图模型时,附件里的截图、照片靠它认字、说内容;
- * 主模型自己能看到图时用 read_file 直接把图带回来。没配看图模型不提供。
+ * 把一张工作区里的图带回给主模型自己看(图文一体)。主模型看不到图时不提供(改用 read_file 等其他方式)。
  */
 internal object ViewImage : SandboxTool {
     override val verb = Verb.ViewImage
@@ -290,25 +289,17 @@ internal object ViewImage : SandboxTool {
             "question" to str("What to look for in the image, 1-300 characters."),
         ), listOf("path"))
 
-    override fun offered(ctx: ToolContext) = ctx.sandboxAvailable() && ctx.config.vision != null
+    override fun offered(ctx: ToolContext) = ctx.sandboxAvailable() && ctx.config.visionEnabled
 
     override suspend fun execute(a: Args, ctx: ToolContext): ToolExecution {
         val read = ctx.sandboxRunner!!.run { ws, _ -> withContext(Dispatchers.IO) { readImage(a, ws) } }
         val bytes = read.image ?: return read
-        val vision = ctx.config.vision ?: return fail("vision_unavailable", "No vision model is configured; read the image another way.")
+        // 图直接随结果带回,由主模型自己看;问的事写在提示里
         val question = a.str("question", max = 300)?.trim()?.takeIf { it.isNotEmpty() }
-            ?: "Describe this image and transcribe any text in it."
-        val seen = try {
-            vision.ask(ROLE, question, listOf(bytes))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ModelError) {
-            return fail("vision_failed", "The vision model could not read the image: ${e.message}")
-        }
-        return ToolExecution(JsonObject(read.content + ("seen" to JsonPrimitive(seen))))
+        val note = question?.let { "Answer for: $it" }
+        return ToolExecution(JsonObject(read.content + (if (note != null) mapOf("ask" to JsonPrimitive(note)) else emptyMap())),
+            images = listOf(bytes))
     }
-
-    private val ROLE: String by lazy { Prompts.role("view_image") }
 }
 
 internal object ListFolderFiles : SandboxTool {

@@ -84,6 +84,26 @@ object BitmapImageOps : ImageOps {
         out.png()
     }
 
+    override fun drawGrid(img: ByteArray): ByteArray = use(img) { bmp ->
+        val out = bmp.copy(Bitmap.Config.ARGB_8888, true)
+        val canvas = Canvas(out)
+        val paint = Paint().apply {
+            color = Color.WHITE
+            alpha = 140
+            style = Paint.Style.STROKE
+            strokeWidth = max(1f, max(out.width, out.height) / 720f)
+            // 深色底上看得见,浅色底上也有黑边垫底
+            setShadowLayer(2f, 0f, 0f, Color.BLACK)
+        }
+        for (n in 100..900 step 100) {
+            val x = toPx(n, out.width).toFloat()
+            val y = toPx(n, out.height).toFloat()
+            canvas.drawLine(x, 0f, x, out.height.toFloat(), paint)
+            canvas.drawLine(0f, y, out.width.toFloat(), y, paint)
+        }
+        out.png()
+    }
+
     override fun crop(img: ByteArray, box: IntArray): ByteArray = use(img) { bmp ->
         require(box.size == 4) { "box must be [l, t, r, b]" }
         val l = toPx(box[0], bmp.width); val t = toPx(box[1], bmp.height)

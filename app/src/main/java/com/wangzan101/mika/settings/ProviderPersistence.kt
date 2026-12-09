@@ -1,9 +1,5 @@
 package com.wangzan101.mika.settings
 
-import com.wangzan101.mika.core.model.GroupMember
-import com.wangzan101.mika.core.model.GroupLimits
-import com.wangzan101.mika.core.model.GroupStrategy
-import com.wangzan101.mika.core.model.ModelGroup
 import com.wangzan101.mika.core.model.KeyPoolManager
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ListedModel
@@ -36,15 +32,13 @@ import java.io.File
 import java.util.Base64
 import com.wangzan101.mika.settings.ProviderStore.Companion.LEGACY_DEFAULT_CONTEXT_TOKENS
 import com.wangzan101.mika.settings.ProviderStore.Companion.USE_MODEL
-import com.wangzan101.mika.settings.ProviderStore.Companion.USE_GROUP
 import com.wangzan101.mika.settings.ProviderStore.Companion.USE_MAIN
 import com.wangzan101.mika.settings.ProviderStore.Companion.USE_NONE
-import com.wangzan101.mika.settings.ProviderStore.Companion.get
 
 // 服务商存储:读写配置文件、迁移与修复旧数据
 /** 删掉没有用途、组或对话在用的模型配置。Key 存在服务商上,不受影响。 */
 internal fun ProviderStore.prune() {
-    val used = _roles.value.referenced + _groups.value.flatMap { g -> g.members.map { it.configId } } + externalConfigReferences()
+    val used = _roles.value.referenced + externalConfigReferences()
     _configs.value = _configs.value.filter { it.id in used }
 }
 
@@ -53,7 +47,6 @@ internal fun ProviderStore.load() {
         val root = json.parseToJsonElement(configFile.readText()).jsonObject
         _providers.value = root["services"]?.jsonArray?.mapNotNull { runCatching { providerOf(it.jsonObject) }.getOrNull() }.orEmpty()
         _configs.value = root["providers"]?.jsonArray?.mapNotNull { runCatching { configOf(it.jsonObject) }.getOrNull() }.orEmpty()
-        _groups.value = root["groups"]?.jsonArray?.mapNotNull { runCatching { groupOf(it.jsonObject) }.getOrNull() }.orEmpty()
         val uses = root["uses"]?.jsonObject
         _roles.value = if (uses != null) choicesOf(uses) else migrateRoles(root["roles"]?.jsonObject)
     }
@@ -65,14 +58,9 @@ internal fun ProviderStore.load() {
     }
     migrate()
     repairStaleContextDefaults()
-    // 组成员指向的配置不在了(旧文件、服务商被删):从组里去掉;成员全没了的组删掉
     val validConfigIds = _configs.value.map { it.id }.toSet()
-    _groups.value = _groups.value
-        .map { g -> g.copy(members = g.members.filter { it.configId in validConfigIds }) }
-        .filter { it.members.isNotEmpty() }
-    repairGroupRoles()
-    // 指向不存在的配置/组的选择退回默认,没人用的配置删掉;和文件里的不一样(含刚迁移的用途)才写回
-    _roles.value = _roles.value.keepOnly(validConfigIds, usableGroupIds())
+    // 指向不存在的配置的选择退回默认,没人用的配置删掉;和文件里的不一样(含刚迁移的用途)才写回
+    _roles.value = _roles.value.keepOnly(validConfigIds)
     dropMainFromFallbacks()
     repairUnavailableReasoningEfforts()
     prune()
@@ -88,14 +76,8 @@ internal fun ProviderStore.load() {
  */
 internal fun ProviderStore.migrateRoles(old: JsonObject?): RoleChoices {
     val ids = _configs.value.map { it.id }.toSet()
-    fun explicit(role: ModelRole) = old?.get(role.name)?.jsonPrimitive?.content?.takeIf { it in ids }
-    val main = explicit(ModelRole.Main) ?: _configs.value.firstOrNull()?.id
-    val mainSees = _configs.value.firstOrNull { it.id == main }?.capabilities?.vision == true
-    return RoleChoices(
-        main = main,
-        vision = explicit(ModelRole.Vision)?.let(RoleChoice::Model) ?: if (mainSees) RoleChoice.SameAsMain else RoleChoice.Off,
-        light = explicit(ModelRole.Light)?.let(RoleChoice::Model) ?: RoleChoice.SameAsMain,
-    )
+    val main = old?.get(ModelRole.Main.name)?.jsonPrimitive?.content?.takeIf { it in ids } ?: _configs.value.firstOrNull()?.id
+    return RoleChoices(main = main)
 }
 
 /**
@@ -133,9 +115,7 @@ internal fun ProviderStore.migrate() {
  */
 internal fun ProviderStore.repairUnavailableReasoningEfforts() {
     val repaired = _roles.value.reasoningEfforts.mapNotNull { (role, effort) ->
-        // 组里只要有一个成员支持这个档位就留着:路由到不支持的成员时由 memberReasoningEffort 去掉
-        val cfgs = groupFor(role)?.enabledMembers?.mapNotNull { m -> _configs.value.firstOrNull { it.id == m.configId } }
-            ?: listOfNotNull(configFor(role))
+        val cfgs = listOfNotNull(configFor(role))
         if (cfgs.isEmpty()) return@mapNotNull null
         val supported = cfgs.any { cfg ->
             val listed = provider(cfg.providerId)?.models?.firstOrNull { it.id == cfg.model }
@@ -237,65 +217,43 @@ internal fun ProviderStore.configOf(o: JsonObject) = ProviderConfig(
     providerId = o["providerId"]?.jsonPrimitive?.content.orEmpty(),
 )
 
-internal fun ProviderStore.groupOf(o: JsonObject) = ModelGroup(
-    id = o.str("id"),
-    name = o.str("name"),
-    strategy = GroupStrategy.of(o["strategy"]?.jsonPrimitive?.content),
-    sticky = o["sticky"]?.jsonPrimitive?.booleanOrNull ?: true,
-    raceReadOnly = o["raceReadOnly"]?.jsonPrimitive?.booleanOrNull ?: false,
-    members = o["members"]?.jsonArray?.mapNotNull { e ->
-        val m = e as? JsonObject ?: return@mapNotNull null
-        val config = m["config"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-        GroupMember(
-            configId = config,
-            priority = (m["priority"] as? JsonPrimitive)?.intOrNull ?: 0,
-            weight = ((m["weight"] as? JsonPrimitive)?.intOrNull ?: 1).coerceIn(1, 100),
-            enabled = m["enabled"]?.jsonPrimitive?.booleanOrNull ?: true,
-            reasoningEffort = m["reasoningEffort"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() },
-            costRank = (m["costRank"] as? JsonPrimitive)?.intOrNull,
-        )
-    }.orEmpty(),
-    limits = (o["limits"] as? JsonObject)?.let { l ->
-        GroupLimits(
-            requestsPerMinute = (l["requestsPerMinute"] as? JsonPrimitive)?.intOrNull,
-            maxConcurrent = (l["maxConcurrent"] as? JsonPrimitive)?.intOrNull,
-            dailyTokens = (l["dailyTokens"] as? JsonPrimitive)?.longOrNull,
-            dailyCostMicros = (l["dailyCostMicros"] as? JsonPrimitive)?.longOrNull,
-        )
-    } ?: GroupLimits(),
-)
-
-/** `uses` 里的一个用途:`{"use":"model","config":id}`、`{"use":"group","group":id}`、`{"use":"main"}` 或 `{"use":"none"}`;认不出的按默认。 */
+/** `uses` 里的主模型:`{"use":"model","config":id}` 或 `{"use":"none"}`;认不出的按默认。
+ * 旧格式遗留:`use":"group"`(指向旧模型组)时取组里排在最前的可用成员当主模型,组不在的直接丢弃,不清掉服务商和 Key。 */
 internal fun ProviderStore.choicesOf(o: JsonObject): RoleChoices {
-    fun choice(role: ModelRole): RoleChoice? {
-        val c = runCatching { o[role.name]?.jsonObject }.getOrNull() ?: return null
-        return when (c["use"]?.jsonPrimitive?.content) {
-            USE_MODEL -> c["config"]?.jsonPrimitive?.content?.let(RoleChoice::Model)
-            USE_GROUP -> c["group"]?.jsonPrimitive?.content?.let(RoleChoice::Group)
-            USE_MAIN -> RoleChoice.SameAsMain
-            USE_NONE -> RoleChoice.Off
-            else -> null
-        }
+    val c = runCatching { o[ModelRole.Main.name]?.jsonObject }.getOrNull()
+    val main = when (c?.get("use")?.jsonPrimitive?.content) {
+        USE_MODEL -> c["config"]?.jsonPrimitive?.content
+        "group" -> legacyGroupMain(c["group"]?.jsonPrimitive?.content)
+        else -> null
     }
-    var r = RoleChoices()
-    ModelRole.entries.forEach { role -> choice(role)?.let { c -> r.with(role, c)?.let { r = it } } }
+    var r = RoleChoices(main = main)
     r = r.copy(mainFallbacks = runCatching {
         o["MainFallbacks"]?.jsonArray?.mapNotNull { el -> runCatching { el.jsonPrimitive.content }.getOrNull() }
             ?.distinct()?.take(MAX_FALLBACKS)
     }.getOrNull().orEmpty())
-    val vf = runCatching {
-        o["VisionFallbacks"]?.jsonArray?.mapNotNull { el -> runCatching { el.jsonPrimitive.content }.getOrNull() }
-            ?.distinct()?.take(MAX_FALLBACKS)
-    }.getOrNull().orEmpty()
-    val lf = runCatching {
-        o["LightFallbacks"]?.jsonArray?.mapNotNull { el -> runCatching { el.jsonPrimitive.content }.getOrNull() }
-            ?.distinct()?.take(MAX_FALLBACKS)
-    }.getOrNull().orEmpty()
-    r = r.copy(visionFallbacks = vf, lightFallbacks = lf)
     return r.copy(reasoningEfforts = ModelRole.entries.mapNotNull { role ->
         val effort = runCatching { o[role.name]?.jsonObject?.get("reasoningEffort")?.jsonPrimitive?.content }.getOrNull()
-        if ((r[role] is RoleChoice.Model || r[role] is RoleChoice.Group) && !effort.isNullOrBlank()) role to effort else null
+        if ((r[role] is RoleChoice.Model) && !effort.isNullOrBlank()) role to effort else null
     }.toMap())
+}
+
+/** 旧模型组指向的配置:读旧文件的 groups 段,取这个组里 priority 最小、配置还在的启用成员;没有就 null。 */
+private fun ProviderStore.legacyGroupMain(groupId: String?): String? {
+    if (groupId == null) return null
+    val raw = runCatching { configFile.readText() }.getOrNull() ?: return null
+    val groups = runCatching { json.parseToJsonElement(raw).jsonObject["groups"]?.jsonArray }.getOrNull() ?: return null
+    val ids = _configs.value.map { it.id }.toSet()
+    val members = groups.firstOrNull { g ->
+        runCatching { (g.jsonObject["id"]?.jsonPrimitive?.content) == groupId }.getOrNull() == true
+    }?.jsonObject?.get("members")?.jsonArray ?: return null
+    val usable = members.mapNotNull { e ->
+        val m = runCatching { e.jsonObject }.getOrNull() ?: return@mapNotNull null
+        val id = m["config"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        if (m["enabled"]?.jsonPrimitive?.booleanOrNull == false) return@mapNotNull null
+        if (id !in ids) return@mapNotNull null
+        (m["priority"]?.jsonPrimitive?.intOrNull ?: 0) to id
+    }
+    return usable.minByOrNull { it.first }?.second
 }
 
 internal fun ProviderStore.writeConfig() = writeAtomically(configFile, configJson())
@@ -304,7 +262,6 @@ internal fun ProviderStore.configJson(
     providers: List<Provider> = _providers.value,
     configs: List<ProviderConfig> = _configs.value,
     roles: RoleChoices = _roles.value,
-    groups: List<ModelGroup> = _groups.value,
 ): String {
     val root = buildJsonObject {
         putJsonArray("services") {
@@ -372,31 +329,6 @@ internal fun ProviderStore.configJson(
                 }
             }
         }
-        if (groups.isNotEmpty()) putJsonArray("groups") {
-            groups.forEach { g ->
-                addJsonObject {
-                    put("id", g.id); put("name", g.name); put("strategy", g.strategy.wire); put("sticky", g.sticky)
-                    if (g.raceReadOnly) put("raceReadOnly", true)
-                    putJsonArray("members") {
-                        g.members.forEach { m ->
-                            addJsonObject {
-                                put("config", m.configId); put("priority", m.priority); put("weight", m.weight)
-                                if (!m.enabled) put("enabled", false)
-                                m.reasoningEffort?.let { put("reasoningEffort", it) }
-                                m.costRank?.let { put("costRank", it) }
-                            }
-                        }
-                    }
-                    val l = g.limits
-                    if (l != GroupLimits()) putJsonObject("limits") {
-                        l.requestsPerMinute?.let { put("requestsPerMinute", it) }
-                        l.maxConcurrent?.let { put("maxConcurrent", it) }
-                        l.dailyTokens?.let { put("dailyTokens", it) }
-                        l.dailyCostMicros?.let { put("dailyCostMicros", it) }
-                    }
-                }
-            }
-        }
         putJsonObject("uses") {
             ModelRole.entries.forEach { role ->
                 when (val c = roles[role]) {
@@ -404,23 +336,11 @@ internal fun ProviderStore.configJson(
                         put("use", USE_MODEL); put("config", c.configId)
                         roles.reasoningEfforts[role]?.let { put("reasoningEffort", it) }
                     }
-                    is RoleChoice.Group -> putJsonObject(role.name) {
-                        put("use", USE_GROUP); put("group", c.groupId)
-                        roles.reasoningEfforts[role]?.let { put("reasoningEffort", it) }
-                    }
-                    RoleChoice.SameAsMain -> putJsonObject(role.name) { put("use", USE_MAIN) }
-                    RoleChoice.Off -> putJsonObject(role.name) { put("use", USE_NONE) }
-                    null -> Unit
+                    else -> Unit
                 }
             }
             if (roles.mainFallbacks.isNotEmpty()) putJsonArray("MainFallbacks") {
                 roles.mainFallbacks.forEach { add(it) }
-            }
-            if (roles.visionFallbacks.isNotEmpty()) putJsonArray("VisionFallbacks") {
-                roles.visionFallbacks.forEach { add(it) }
-            }
-            if (roles.lightFallbacks.isNotEmpty()) putJsonArray("LightFallbacks") {
-                roles.lightFallbacks.forEach { add(it) }
             }
         }
     }

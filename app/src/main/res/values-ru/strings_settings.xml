@@ -335,4 +335,6 @@
     <string name="settings_search_empty">Подходящие настройки не найдены</string>
     <string name="settings_splash_skip">Пропускать рекламу при запуске</string>
     <string name="settings_splash_skip_sub">Нажимать «Пропустить», когда открытое приложение показывает рекламу при запуске</string>
+    <string name="settings_grid_overlay">Наносить сетку координат 0–999 на скриншоты</string>
+    <string name="settings_grid_overlay_note">Рисует лёгкую координатную сетку на копиях скриншотов, отправляемых модели, чтобы она могла называть позиции; сохранённые оригиналы и кадры записи остаются чистыми.</string>
 </resources>

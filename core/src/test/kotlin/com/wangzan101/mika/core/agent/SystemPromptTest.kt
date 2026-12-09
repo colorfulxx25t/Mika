@@ -37,12 +37,16 @@ class SystemPromptTest {
         assertFalse("adb" in p.lowercase())
     }
 
-    @Test fun tapOrderRefThenLocateThenDescription() {
+    @Test fun tapOrderRefThenGridCoordinates() {
         val p = rules()
         val ref = p.indexOf("To tap something, phone_tap its ref")
         assertTrue(ref >= 0)
-        assertTrue(p.indexOf("phone_find_visually", ref) in ref until p.indexOf("phone_describe", ref))
-        assertTrue("exact on-screen label as text" in p && "say in target\n  what you are tapping" in p)
+        // 瘦身版:列表里没有目标时照截图的 0–999 网格找并点坐标(看图定位工具已退场)
+        val grid = p.indexOf("0–999 grid", ref)
+        assertTrue(grid in ref until ref + 600)
+        assertTrue("say in target what you are tapping" in flat())
+        assertFalse("phone_find_visually" in p)
+        assertFalse("phone_describe" in p)
     }
 
     @Test fun warnsAboutUnavailableToolsInReferenceDocs() {

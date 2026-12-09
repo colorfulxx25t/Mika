@@ -119,8 +119,8 @@ internal fun callThinkSummary(
         ThinkModel.Own -> s.thinkOwnFallbacks.count { id -> id != s.thinkOwnConfigId && configs.any { it.id == id } }
         ThinkModel.Main -> store.fallbackChain(ModelRole.Main).first.size
         ThinkModel.Light -> {
-            val lightCount = store.fallbackChain(ModelRole.Light).first.size
-            if (roles.resolve(ModelRole.Light) != null) lightCount
+            val lightCount = store.fallbackChain(ModelRole.Main).first.size
+            if (roles.resolve(ModelRole.Main) != null) lightCount
             else store.fallbackChain(ModelRole.Main).first.size
         }
     }

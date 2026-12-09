@@ -175,8 +175,6 @@ object DiagnosticsCollector {
         return DiagnosticsSnapshot.Models(
             providers = store.providers.value.map { DiagnosticsSnapshot.Provider(it.kind.name, it.baseUrl, it.models?.size) },
             main = role(ModelRole.Main),
-            vision = role(ModelRole.Vision),
-            light = role(ModelRole.Light),
             chatGptSignedIn = chatGpt != null && store.hasKey(chatGpt.id),
             chatGptLastFailure = app.chatGptSignIn.lastFailure,
             accountLastFailure = app.chatGptSignIn.lastAccountFailure,

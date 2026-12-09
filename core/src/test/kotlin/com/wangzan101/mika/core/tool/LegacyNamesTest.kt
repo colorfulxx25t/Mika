@@ -96,9 +96,9 @@ class LegacyNamesTest {
         assertEquals(listOf("run_bundled_script"), hint("run_script"))
         assertEquals(listOf("phone_list_elements"), hint("phone_dump_elements"))
         assertEquals(listOf("web_diagnose"), hint("web_check_screen"))
-        // 最早那代几块屏共用的名字直接对到现在的
-        assertEquals(setOf("phone_find_visually", "web_find_visually"), hint("locate_on_screen").toSet())
-        assertEquals(setOf("phone_describe", "web_describe"), hint("screen_description").toSet())
+        // 看图定位那代的名字退场后不再指向任何工具(没有可换成的现行工具)
+        assertEquals(emptyList<String>(), hint("locate_on_screen"))
+        assertEquals(emptyList<String>(), hint("screen_description"))
         val m = d.execute(Part.ToolCall("c", "report_failure", """{"message":"x"}""")).content["message"]!!.jsonPrimitive.content
         assertTrue(m, "end_not_done" in m && "renamed" in m)
         val text = legacyNames().rewrite("先 phone_dump_elements,不行就调用 `user_takeover`,再 phone_check_screen")

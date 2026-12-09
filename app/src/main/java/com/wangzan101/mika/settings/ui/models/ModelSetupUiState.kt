@@ -3,7 +3,6 @@ package com.wangzan101.mika.settings.ui.models
 import com.wangzan101.mika.R
 import com.wangzan101.mika.core.model.chatgpt.signInWithChatGpt
 import com.wangzan101.mika.core.model.ApiKeyText
-import com.wangzan101.mika.core.model.ModelGroup
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.net.LocalHosts
 import com.wangzan101.mika.i18n.tr
@@ -203,7 +202,6 @@ data class ModelSetupUi(
     val providers: List<Provider> = emptyList(),
     val configs: List<ProviderConfig> = emptyList(),
     val roles: RoleChoices = RoleChoices(),
-    val groups: List<ModelGroup> = emptyList(),
     val keyed: Set<String> = emptySet(),
     val providerKeyMap: Map<String, List<String>> = emptyMap(),
     val listing: Map<String, ListState> = emptyMap(),
@@ -251,17 +249,12 @@ data class ModelSetupUi(
     /** 选好了主模型就能「下一步」。 */
     val canNext: Boolean get() = roles.hasMain
 
-    /** 这个用途实际用的配置(「用主模型」时是主模型的;组时是排在最前的启用成员)。 */
+    /** 这个用途实际用的配置。 */
     fun configFor(role: ModelRole): ProviderConfig? =
-        (roles.resolveConfig(role) ?: groups.firstOrNull { it.id == roles.resolveGroup(role) }?.enabledMembers?.firstOrNull()?.configId)
-            ?.let { id -> configs.firstOrNull { it.id == id } }
+        roles.resolveConfig(role)?.let { id -> configs.firstOrNull { it.id == id } }
 
     /** 配置 id 对应的配置;组里的成员、选择页都用它。 */
     fun configOf(id: String): ProviderConfig? = configs.firstOrNull { it.id == id }
-
-    /** 组能不能用于这个用途(主模型要求全员支持工具,看图要求至少一个能看图)。 */
-    fun usable(group: ModelGroup, role: ModelRole): Boolean =
-        group.usableFor(role) { id -> configOf(id)?.capabilities }
 
     fun providerOf(cfg: ProviderConfig): Provider? = providers.firstOrNull { it.id == cfg.providerId }
 
@@ -272,7 +265,7 @@ data class ModelSetupUi(
     fun sortedOptions(p: Provider): List<ModelOption> = ModelOptions.ofProvider(p, configs, includeTts = true)
         .sortedBy { if (rolesOf(p.id, it.id).isNotEmpty()) 0 else 1 }
 
-    /** 实际在用这个模型的用途(含「用主模型」跟过来的),按主模型、看图、轻量的顺序。 */
+    /** 实际在用这个模型的用途。 */
     fun rolesOf(providerId: String, model: String): List<ModelRole> =
         ModelRole.entries.filter { role -> configFor(role)?.let { it.providerId == providerId && it.model == model } == true }
 

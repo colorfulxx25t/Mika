@@ -5,7 +5,6 @@ import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.prompt.Feedback
 import com.wangzan101.mika.core.tool.FakeScreen
 import com.wangzan101.mika.core.screen.vision.JvmTestImageOps
-import com.wangzan101.mika.core.screen.vision.VisionService
 import com.wangzan101.mika.core.screen.vision.says
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
@@ -35,17 +34,15 @@ class OcrStatusTest {
     private fun JsonObject.s(k: String) = this[k]?.jsonPrimitive?.content
 
     private suspend fun observe(screen: ScreenPort, vision: Boolean = false) =
-        toolDispatcher(screen, vision = if (vision) VisionService(says(), JvmTestImageOps) else null)
+        toolDispatcher(screen, visionEnabled = vision)
             .executeRead(Part.ToolCall("o", "phone_observe", "{}")).content
 
-    @Test fun emptyOcrIsReportedWithFindVisuallyAdvice() = runTest {
+    @Test fun emptyOcrIsReportedWithGridAdvice() = runTest {
         val r = observe(Screen({ emptyList() }), vision = true)
         assertEquals("unusable", r.s("treeQuality"))
         assertEquals("empty", r.s("ocr"))
+        // 这次读屏会带画面:提示指向截图的 0–999 网格(.visual 版)
         assertEquals(Feedback.format("tree_poor.no_text.visual", "ocr" to "empty"), r.s("hint"))
-        // 没配看图模型时不提看图工具
-        val plain = observe(Screen({ emptyList() }))
-        assertEquals(Feedback.format("tree_poor.no_text", "ocr" to "empty"), plain.s("hint"))
     }
 
     @Test fun unreadableWindowStillLeadsToVisualFallback() = runTest {

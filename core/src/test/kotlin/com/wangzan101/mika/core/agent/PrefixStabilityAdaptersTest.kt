@@ -291,16 +291,14 @@ class PrefixStabilityAdaptersTest {
         assertEquals("$label:最后一次请求缺了这几步的回放", emptyList<Int>(), missing)
     }
 
-    // 读屏、大结果(和画面):30 步里一次也不改写,区 0 只在第一次用手机、第一次用沙箱时展开
+    // 读屏、大结果:30 步里一次也不改写,区 0 只在第一次用手机、第一次用沙箱时展开
+    // (画面另见截图窗口:一次请求至多带最近 3 张,窗口滑动时最旧的换成占位,见 PrefixStabilityTest.withVisionImages)
     private fun appendOnly(api: Api, label: String) {
-        for (vision in listOf(false, true)) {
-            val l = if (vision) "$label vision" else label
-            val bodies = run(api, vision = vision)
-            val r = check(api, bodies, l)
-            assertEquals(l, listOf(1, 3), r.opened)
-            assertTrue("$l ${r.share}", r.share > 0.95)
-            replaysAll(api, bodies, l)
-        }
+        val bodies = run(api)
+        val r = check(api, bodies, label)
+        assertEquals(label, listOf(1, 3), r.opened)
+        assertTrue("$label ${r.share}", r.share > 0.95)
+        replaysAll(api, bodies, label)
     }
 
     // 80K 窗口:只在压缩的那几次改写,序号和 [PrefixStabilityTest.compaction] 的算法一样(Gemini 见它的 compactions)

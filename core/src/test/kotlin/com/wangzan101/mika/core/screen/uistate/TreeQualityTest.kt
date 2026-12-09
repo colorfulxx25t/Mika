@@ -5,8 +5,6 @@ import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.prompt.Feedback
 import com.wangzan101.mika.core.screen.vision.JvmTestImageOps
 import com.wangzan101.mika.core.tool.FakeScreen
-import com.wangzan101.mika.core.screen.vision.VisionService
-import com.wangzan101.mika.core.screen.vision.says
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -125,13 +123,6 @@ class TreeQualityTest {
         assertEquals(listOf("张三", "明天见", "李四"), text.map { it.s("text") })
         assertEquals(listOf(300, 120), text.first()["center"]!!.jsonArray.map { it.jsonPrimitive.content.toInt() })
         assertNull(r.image)
-    }
-
-    @Test fun visionToolsAddFindVisuallyAdvice() = runTest {
-        val r = toolDispatcher(OcrScreen(emptyList(), chat), vision = VisionService(says(), JvmTestImageOps))
-            .executeRead(Part.ToolCall("o", "phone_observe", "{}"))
-        val hint = r.content.s("hint")!!
-        assertTrue(hint, hint.startsWith(Feedback["tree_poor"]) && "phone_find_visually" in hint)
     }
 
     @Test fun adequateTreeSkipsOcr() = runTest {

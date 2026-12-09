@@ -1,9 +1,6 @@
 package com.wangzan101.mika.settings
 
 import android.content.Context
-import com.wangzan101.mika.core.agent.GroupWeights
-import com.wangzan101.mika.core.agent.ModelHealthRegistry
-import com.wangzan101.mika.core.agent.StickyTable
 import com.wangzan101.mika.core.model.chatgpt.ChatGptAuth
 import com.wangzan101.mika.core.model.chatgpt.ChatGptTokens
 import com.wangzan101.mika.core.model.Capabilities
@@ -11,7 +8,6 @@ import com.wangzan101.mika.core.model.ChatModel
 import com.wangzan101.mika.core.model.ClientHeaders
 import com.wangzan101.mika.core.model.ModelCatalog
 import com.wangzan101.mika.core.model.ModelEndpoint
-import com.wangzan101.mika.core.model.ModelGroup
 import com.wangzan101.mika.core.model.ModelListResult
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.ToolSpec
@@ -39,8 +35,8 @@ import okhttp3.OkHttpClient
 /**
  * 服务商、模型配置的存取与用途选择。配置存成 JSON 文件,API Key 经 [KeyCipher] 加密后另存一个文件,每个服务商一份。
  *
- * 用户管三层:连了哪些服务商、每个用途([RoleChoices])用哪个模型或模型组、模型组里有哪些模型。
- * 模型配置([ProviderConfig])是内部的一层:选模型或用进组时当场建,没有用途、也没有组再用它就删掉
+ * 用户管两层:连了哪些服务商、主模型([RoleChoices])用哪个模型。
+ * 模型配置([ProviderConfig])是内部的一层:选模型时当场建,没有用途再用它就删掉
  * (见 [prune];Key 按服务商存,删配置不动 Key)。选具体模型时把对应的能力标记记为 true(见 [choose])。
  *
  * 旧版本的文件:只有模型配置、Key 按配置 id 存的,读入时按 [ProviderConnection.keyOf] 归成服务商,
@@ -104,17 +100,6 @@ class ProviderStore(
     /** 三个用途各选了什么;指向的配置都在 [configs] 里。 */
     val roles: StateFlow<RoleChoices> = _roles.asStateFlow()
 
-    internal val _groups = MutableStateFlow<List<ModelGroup>>(emptyList())
-    /** 模型组,按创建/保存的先后。 */
-    val groups: StateFlow<List<ModelGroup>> = _groups.asStateFlow()
-
-    /** 组成员健康状态,进程内共享:同一服务商的同一模型冷却一次就够。 */
-    internal val health = ModelHealthRegistry()
-    /** 同一对话固定成员,进程内;重启清空。 */
-    internal val sticky = StickyTable()
-    /** 加权轮询的累计值,按组共享;每个任务新建池时沿用。 */
-    internal val weights = GroupWeights()
-
     /** 服务商 id → 加密后的 Key。 */
     internal var keys: Map<String, String> = emptyMap()
 
@@ -170,8 +155,8 @@ class ProviderStore(
         val configs = if (existing == null) _configs.value + selected else _configs.value.map {
             if (it.id == existing.id) selected else it
         }
-        // 没有用途、组或对话引用的配置删掉(和 [prune] 一样)
-        val used = roles.referenced + _groups.value.flatMap { g -> g.members.map { it.configId } } + externalConfigReferences()
+        // 没有用途或对话引用的配置删掉(和 [prune] 一样)
+        val used = roles.referenced + externalConfigReferences()
         return saveRoleSelection(_providers.value, configs.filter { it.id in used }, roles)
     }
 

@@ -104,7 +104,7 @@ fun CallThinkScreen(
     var testStatus by remember { mutableStateOf<TestStatus>(TestStatus.Idle) }
 
     val mainCfg = remember(configs, roles) { roles.resolve(ModelRole.Main)?.let { id -> configs.firstOrNull { it.id == id } } }
-    val lightCfg = remember(configs, roles) { roles.resolve(ModelRole.Light)?.let { id -> configs.firstOrNull { it.id == id } } }
+    val lightCfg = remember(configs, roles) { roles.resolve(ModelRole.Main)?.let { id -> configs.firstOrNull { it.id == id } } }
     val ownCfg = remember(configs, s.thinkOwnConfigId) { s.thinkOwnConfigId?.let { id -> configs.firstOrNull { it.id == id } } }
     val ownBackups = remember(configs, s.thinkOwnConfigId, s.thinkOwnFallbacks) {
         s.thinkOwnFallbacks.mapNotNull { id ->
@@ -117,7 +117,7 @@ fun CallThinkScreen(
             ThinkModel.Own -> ownBackups.size
             ThinkModel.Main -> store.fallbackChain(ModelRole.Main).first.size
             ThinkModel.Light -> {
-                if (lightCfg != null) store.fallbackChain(ModelRole.Light).first.size
+                if (lightCfg != null) store.fallbackChain(ModelRole.Main).first.size
                 else store.fallbackChain(ModelRole.Main).first.size
             }
         }

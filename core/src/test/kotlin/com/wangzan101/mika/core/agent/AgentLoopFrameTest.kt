@@ -33,12 +33,12 @@ class AgentLoopFrameTest {
         val img = frame.parts.filterIsInstance<Part.Image>().single()
         assertEquals(2, img.screenshotId)
         assertTrue("\"screenshotId\":2" in (msgs[at].parts.single() as Part.ToolResult).content)
-        // 发过的画面不再换成占位:裁剪线越过前 5 次往返之后,那几张也原样留着(请求的开头不变,缓存照样命中)
+        // 截图窗口:一次请求至多带最近 3 张画面;窗口每前移一步,最旧的一张换成占位
         assertEquals(listOf<Int?>(1, 2), images(msgs).map { it.screenshotId })
-        assertEquals((1..6).toList(), images(m.requests[6]).map { it.screenshotId })
+        assertEquals((4..6).toList(), images(m.requests[6]).map { it.screenshotId })
         val seventh = m.requests[7]
-        assertEquals((1..7).toList(), images(seventh).map { it.screenshotId })
-        assertTrue(seventh.none { msg -> msg.parts.any { it is Part.Text && it.text.startsWith(HistoryPruner.olderImage(0).substringBefore(";")) } })
+        assertEquals((5..7).toList(), images(seventh).map { it.screenshotId })
+        assertTrue(seventh.any { msg -> msg.parts.any { it is Part.Text && it.text.startsWith(HistoryPruner.olderImage(0).substringBefore(";")) } })
     }
 
     @Test fun textOnlyMainGetsNoFrames() = runTest {

@@ -67,16 +67,11 @@ internal fun resolveDeskModelList(
             if (!useChain) return listOf(primary)
             listOf(primary) + store.fallbackChain(ModelRole.Main, session, mainOverride, mainEffort).first
         }
+        // 瘦身版:「轻量」档就是主模型
         ThinkModel.Light -> {
-            val light = store.primaryModelFor(ModelRole.Light, session, mainOverride, mainEffort)
-            if (light != null) {
-                if (!useChain) return listOf(light)
-                listOf(light) + store.fallbackChain(ModelRole.Light, session, mainOverride, mainEffort).first
-            } else {
-                val main = store.primaryModelFor(ModelRole.Main, session, mainOverride, mainEffort) ?: return emptyList()
-                if (!useChain) return listOf(main)
-                listOf(main) + store.fallbackChain(ModelRole.Main, session, mainOverride, mainEffort).first
-            }
+            val main = store.primaryModelFor(ModelRole.Main, session, mainOverride, mainEffort) ?: return emptyList()
+            if (!useChain) return listOf(main)
+            listOf(main) + store.fallbackChain(ModelRole.Main, session, mainOverride, mainEffort).first
         }
     }
 }

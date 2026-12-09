@@ -2,10 +2,8 @@ package com.wangzan101.mika.chat.ui
 
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
-import com.wangzan101.mika.core.model.GroupMember
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.Message
-import com.wangzan101.mika.core.model.ModelGroup
 import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.StopReason
@@ -19,10 +17,8 @@ import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.RoleChoice
 import com.wangzan101.mika.settings.choose
 import com.wangzan101.mika.settings.connect
-import com.wangzan101.mika.settings.deleteGroup
-import com.wangzan101.mika.settings.ensureConfig
+import com.wangzan101.mika.settings.ensureConfigId
 import com.wangzan101.mika.settings.removeProvider
-import com.wangzan101.mika.settings.saveGroup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -45,52 +41,38 @@ class MainModelCatalogTest {
 
     private fun cap(tools: Boolean = true) = Capabilities(toolCalls = tools, vision = false, contextTokens = 64_000, reasoning = false)
 
-    @Test fun optionsPutUsableGroupsBeforeModels() {
+    @Test fun optionsOfferOnlyModelsNoGroups() {
         val s = store()
         val p = s.connectOne("P", "m1", "m2")
-        val a = s.ensureConfig(p.id, "m1", cap())!!
-        val b = s.ensureConfig(p.id, "m2", cap())!!
-        s.saveGroup(ModelGroup("g", "主力兜底", members = listOf(GroupMember(a), GroupMember(b))))
+        val a = s.ensureConfigId(p.id, "m1", cap())!!
+        s.ensureConfigId(p.id, "m2", cap())!!
 
         val options = ProviderMainModelCatalog(s).options()
-        assertEquals(listOf(ModelChoice.Group("g"), ModelChoice.Model(a), ModelChoice.Model(b)), options.map { it.choice })
-        assertEquals("主力兜底", options[0].title)
-        assertEquals(2, options[0].memberCount)
-        assertTrue(options[0].group)
-        assertEquals("P", options[1].subtitle)
-        assertFalse(options[1].group)
+        assertEquals(listOf("m1", "m2"), options.map { it.title })
+        assertEquals(listOf(ModelChoice.Model(a)), options.take(1).map { it.choice })
+        assertTrue(options.all { !it.group })
+        assertEquals("P", options[0].subtitle)
     }
 
     @Test fun optionsOfferOnlyModelsThatSelectionAccepts() {
         val s = store()
         val p = s.connectOne("P", "zz-tool", "aa-plain")
-        s.ensureConfig(p.id, "zz-tool", cap(tools = true))
-        s.ensureConfig(p.id, "aa-plain", cap(tools = false))
+        s.ensureConfigId(p.id, "zz-tool", cap(tools = true))
+        s.ensureConfigId(p.id, "aa-plain", cap(tools = false))
         assertEquals(listOf("zz-tool"), ProviderMainModelCatalog(s).options().map { it.title })
     }
 
-    @Test fun unusableGroupIsNotOffered() {
-        val s = store()
-        val p = s.connectOne("P", "plain")
-        val a = s.ensureConfig(p.id, "plain", cap(tools = false))!!
-        s.saveGroup(ModelGroup("g", "g", members = listOf(GroupMember(a))))
-        assertTrue(ProviderMainModelCatalog(s).options().none { it.group })
-    }
 
-    @Test fun labelsCoverModelGroupAndFollowingSettings() {
+    @Test fun labelsCoverModelsAndFollowingSettings() {
         val s = store()
-        val p = s.connectOne("P", "m1", "m2")
-        val a = s.ensureConfig(p.id, "m1", cap())!!
-        val b = s.ensureConfig(p.id, "m2", cap())!!
-        s.saveGroup(ModelGroup("g", "主力兜底", members = listOf(GroupMember(a), GroupMember(b))))
-        s.choose(ModelRole.Main, RoleChoice.Group("g"))
+        val p = s.connectOne("P", "m1")
+        val a = s.ensureConfigId(p.id, "m1", cap())!!
+        s.choose(ModelRole.Main, RoleChoice.Model(a))
         val catalog = ProviderMainModelCatalog(s)
 
-        assertEquals("主力兜底", catalog.globalLabel())
-        assertEquals("主力兜底", catalog.label(ModelChoice.Group("g")))
-        assertEquals("m2", catalog.label(ModelChoice.Model(b)))
-        assertTrue(catalog.isGroup(ModelChoice.Group("g")))
-        assertFalse(catalog.isGroup(ModelChoice.Model(b)))
+        assertEquals("m1", catalog.globalLabel())
+        assertEquals("m1", catalog.label(ModelChoice.Model(a)))
+        assertFalse(catalog.isGroup(ModelChoice.Model(a)))
         assertNull(catalog.label(ModelChoice.Model("gone")))
         assertNull(catalog.usable(ModelChoice.Model("gone")))
     }
@@ -98,24 +80,18 @@ class MainModelCatalogTest {
     @Test fun followingASpecificMainModelUsesItsModelName() {
         val s = store()
         val p = s.connectOne("P", "m1")
-        val a = s.ensureConfig(p.id, "m1", cap())!!
+        val a = s.ensureConfigId(p.id, "m1", cap())!!
         s.choose(ModelRole.Main, RoleChoice.Model(a))
         assertEquals("m1", ProviderMainModelCatalog(s).globalLabel())
     }
 
-    @Test fun catalogReflectsProviderAndGroupChangesWithoutRecreatingIt() {
+    @Test fun catalogReflectsProviderChangesWithoutRecreatingIt() {
         val s = store()
         val p = s.connectOne("P", "m1", "m2")
-        val a = s.ensureConfig(p.id, "m1", cap())!!
-        val b = s.ensureConfig(p.id, "m2", cap())!!
-        s.saveGroup(ModelGroup("g", "主力兜底", members = listOf(GroupMember(a), GroupMember(b))))
+        s.ensureConfigId(p.id, "m1", cap())!!
+        s.ensureConfigId(p.id, "m2", cap())!!
         val catalog = ProviderMainModelCatalog(s)
-        assertEquals(3, catalog.options().size)
-        s.deleteGroup("g")
-        assertTrue(catalog.options().none { it.group })
-        // 删组会 prune 不再被引用的成员配置；重新加回后同一目录实例也要立刻看到。
-        s.ensureConfig(p.id, "m1", cap())
-        s.ensureConfig(p.id, "m2", cap())
+        assertEquals(2, catalog.options().size)
         assertEquals(listOf("m1", "m2"), catalog.options().map { it.title })
         s.removeProvider(p.id)
         assertTrue(catalog.options().isEmpty())

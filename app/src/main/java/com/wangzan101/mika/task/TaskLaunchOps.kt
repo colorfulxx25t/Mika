@@ -226,7 +226,7 @@ internal fun TaskService.nameConversation(store: ConversationStore, id: String, 
             val session = ModelSession.of(id)
             ConversationTitler.ensure(store, id, first, {
                 val models = env.modelSnapshot(this@nameConversation, session, store.settings(id).main)
-                listOfNotNull(models.oneShotLight, models.oneShotMain)
+                listOfNotNull(models.oneShotMain)
             }, language = AppLanguage.resolved(this@nameConversation).tag)
         }.onFailure { if (it is CancellationException) throw it }
     }

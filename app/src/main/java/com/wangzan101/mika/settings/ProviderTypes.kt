@@ -186,57 +186,39 @@ sealed interface ModelChoice {
     data class Group(val groupId: String) : ModelChoice
 }
 
-/** 一个用途选了什么:一个具体模型、一个模型组、用主模型,或不用(只有看图可以不用)。 */
+/** 一个用途选了什么:一个具体模型、一个模型组、用主模型,或不用(保留旧类型;瘦身版只会用到 Model)。 */
 sealed interface RoleChoice {
     /** 用 [configId] 这条模型配置。 */
     data class Model(val configId: String) : RoleChoice
-    /** 用 [groupId] 这个模型组(按组成员和策略路由)。 */
+    /** 用 [groupId] 这个模型组(旧格式遗留;瘦身版不再产生新的组选择)。 */
     data class Group(val groupId: String) : RoleChoice
     data object SameAsMain : RoleChoice
     data object Off : RoleChoice
 }
 
 /**
- * 三个用途各选了什么,都是用户明说的,没有按能力推断的默认分配。
- * [main] 是主模型的配置 id,[mainGroup] 是主模型组的 id,最多一个非空;都为 null 表示还没选。
- * 看图默认不用,轻量默认用主模型。所有角色 (Main, Vision, Light) 都有独立的备援链 (Waterfall Chain)。
+ * 主模型的选择(瘦身版只有这一个用途):[main] 是主模型的配置 id;都为 null 表示还没选。
+ * [mainFallbacks] 是主模型的备援配置 id,按接手顺序。
  */
 data class RoleChoices(
     val main: String? = null,
-    val mainGroup: String? = null,
-    val vision: RoleChoice = RoleChoice.Off,
-    val light: RoleChoice = RoleChoice.SameAsMain,
     /** 主模型的备援配置 id(项目 3),按接手顺序;主模型失败时换不换由 Failover 的决策表定。 */
     val mainFallbacks: List<String> = emptyList(),
-    /** 视觉模型的备援配置 id，按接手顺序。 */
-    val visionFallbacks: List<String> = emptyList(),
-    /** 轻量模型的备援配置 id，按接手顺序。 */
-    val lightFallbacks: List<String> = emptyList(),
     /** 按用途保存,同一个模型可在不同用途选不同档位;「用主模型」连同它的档位一起跟随。 */
     val reasoningEfforts: Map<ModelRole, String> = emptyMap(),
 ) {
-    /** 获取指定角色的备援配置列表 */
-    fun fallbacks(role: ModelRole): List<String> = when (role) {
-        ModelRole.Main -> mainFallbacks
-        ModelRole.Vision -> visionFallbacks
-        ModelRole.Light -> lightFallbacks
-    }
+    /** 备援配置列表(瘦身版只有主模型一条链)。 */
+    fun fallbacks(role: ModelRole): List<String> = mainFallbacks
 
-    /** 更新指定角色的备援配置列表 */
-    fun withFallbacks(role: ModelRole, list: List<String>): RoleChoices = when (role) {
-        ModelRole.Main -> copy(mainFallbacks = list)
-        ModelRole.Vision -> copy(visionFallbacks = list)
-        ModelRole.Light -> copy(lightFallbacks = list)
-    }
+    /** 更新备援配置列表(瘦身版只有主模型一条链)。 */
+    fun withFallbacks(role: ModelRole, list: List<String>): RoleChoices = copy(mainFallbacks = list)
 
-    /** 主模型选了没有:具体模型或模型组都算。 */
-    val hasMain: Boolean get() = main != null || mainGroup != null
+    /** 主模型选了没有。 */
+    val hasMain: Boolean get() = main != null
 
     /** 这个用途的选择;主模型没选时为 null。 */
     operator fun get(role: ModelRole): RoleChoice? = when (role) {
-        ModelRole.Main -> mainGroup?.let(RoleChoice::Group) ?: main?.let(RoleChoice::Model)
-        ModelRole.Vision -> vision
-        ModelRole.Light -> light
+        ModelRole.Main -> main?.let(RoleChoice::Model)
     }
 
     /** 这个用途实际用的配置 id:「用主模型」取主模型的;组、不用、或主模型还没选时为 null。 */
@@ -246,74 +228,43 @@ data class RoleChoices(
         is RoleChoice.Group, RoleChoice.Off, null -> null
     }
 
-    /** 两个用途是否解析到同一条配置或同一个模型组;任一用途没配时不算相同。 */
-    fun sameModel(first: ModelRole, second: ModelRole): Boolean {
-        resolveConfig(first)?.let { return it == resolveConfig(second) }
-        val g = resolveGroup(first) ?: return false
-        return g == resolveGroup(second)
-    }
+    /** 这个用途实际用的组 id:瘦身版不再用组,恒为 null。 */
+    fun resolveGroup(role: ModelRole): String? = null
 
-    /** 这个用途实际用的组 id:「用主模型」取主模型的;具体模型、不用、或主模型还没选时为 null。 */
-    fun resolveGroup(role: ModelRole): String? = when (val c = get(role)) {
-        is RoleChoice.Group -> c.groupId
-        RoleChoice.SameAsMain -> resolveGroup(ModelRole.Main)
-        is RoleChoice.Model, RoleChoice.Off, null -> null
-    }
+    /** 两个用途是否解析到同一条配置;任一用途没配时不算相同。 */
+    fun sameModel(first: ModelRole, second: ModelRole): Boolean =
+        resolveConfig(first)?.let { it == resolveConfig(second) } ?: false
 
     /** 有用途在用的配置 id;其余的配置没人用,会被删掉。 */
-    val referenced: Set<String> get() = ModelRole.entries.mapNotNull(::resolve).toSet() + mainFallbacks + visionFallbacks + lightFallbacks
+    val referenced: Set<String> get() = ModelRole.entries.mapNotNull(::resolveConfig).toSet() + mainFallbacks
 
     /** 兼容旧调用方:这个用途实际用的配置 id。 */
     fun resolve(role: ModelRole): String? = resolveConfig(role)
 
-    /** 改一个用途;这个用途不接受的选择(主模型只能是具体模型或组,轻量不能不用)返回 null。 */
+    /** 改一个用途;这个用途不接受的选择(主模型只能是具体模型)返回 null。 */
     fun with(role: ModelRole, choice: RoleChoice): RoleChoices? = (when (role) {
         ModelRole.Main -> when (choice) {
-            is RoleChoice.Model -> copy(main = choice.configId, mainGroup = null)
-            is RoleChoice.Group -> copy(main = null, mainGroup = choice.groupId)
-            RoleChoice.SameAsMain, RoleChoice.Off -> null
+            is RoleChoice.Model -> copy(main = choice.configId)
+            is RoleChoice.Group, RoleChoice.SameAsMain, RoleChoice.Off -> null
         }
-        ModelRole.Vision -> copy(vision = choice)
-        ModelRole.Light -> if (choice == RoleChoice.Off) null else copy(light = choice)
     })?.let { next ->
         if (get(role) == choice) next else next.copy(reasoningEfforts = reasoningEfforts - role)
     }
 
     fun reasoningEffort(role: ModelRole): String? = when (get(role)) {
-        is RoleChoice.Model, is RoleChoice.Group -> reasoningEfforts[role]
+        is RoleChoice.Model -> reasoningEfforts[role]
         RoleChoice.SameAsMain -> reasoningEfforts[ModelRole.Main]
         else -> null
     }
 
-    /**
-     * 指向 [validConfigs] / [validGroups] 之外的选择退回默认:主模型变成没选,看图不用,轻量用主模型。
-     * 组为空、或组里没有可用成员时由调用方把它从 [validGroups] 里拿掉。
-     */
-    fun keepOnly(validConfigs: Set<String>, validGroups: Set<String> = emptySet()): RoleChoices {
-        fun RoleChoice.gone() = when (this) {
-            is RoleChoice.Model -> configId !in validConfigs
-            is RoleChoice.Group -> groupId !in validGroups
-            else -> false
-        }
-        val mainModel = main?.takeIf { it in validConfigs }
-        val mainGroupId = mainGroup?.takeIf { it in validGroups }
-        return RoleChoices(
-            main = mainModel,
-            mainGroup = if (mainModel == null) mainGroupId else null,
-            vision = if (vision.gone()) RoleChoice.Off else vision,
-            light = if (light.gone()) RoleChoice.SameAsMain else light,
-            mainFallbacks = mainFallbacks.filter { it in validConfigs },
-            visionFallbacks = visionFallbacks.filter { it in validConfigs },
-            lightFallbacks = lightFallbacks.filter { it in validConfigs },
-            reasoningEfforts = reasoningEfforts.filterKeys { role ->
-                when (val c = get(role)) {
-                    is RoleChoice.Model -> c.configId in validConfigs
-                    is RoleChoice.Group -> c.groupId in validGroups
-                    else -> false
-                }
-            },
-        )
-    }
+    /** 指向 [validConfigs] 之外的选择退回默认:主模型变成没选。 */
+    fun keepOnly(validConfigs: Set<String>, validGroups: Set<String> = emptySet()): RoleChoices = RoleChoices(
+        main = main?.takeIf { it in validConfigs },
+        mainFallbacks = mainFallbacks.filter { it in validConfigs },
+        reasoningEfforts = reasoningEfforts.filterKeys { role ->
+            resolveConfig(role)?.let { it in validConfigs } ?: false
+        },
+    )
 }
 
 /**

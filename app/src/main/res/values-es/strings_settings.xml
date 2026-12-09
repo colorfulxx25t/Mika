@@ -326,4 +326,6 @@
     <string name="settings_search_empty">No hay ajustes coincidentes</string>
     <string name="settings_splash_skip">Omitir anuncios de inicio</string>
     <string name="settings_splash_skip_sub">Toca \"Omitir\" cuando una app que abres muestra un anuncio de inicio</string>
+    <string name="settings_grid_overlay">Superponer la cuadrícula 0–999 a las capturas</string>
+    <string name="settings_grid_overlay_note">Dibuja una cuadrícula de coordenadas ligera sobre las copias de capturas enviadas al modelo para que pueda señalar posiciones; los originales guardados y los fotogramas de grabación quedan limpios.</string>
 </resources>

@@ -71,9 +71,9 @@ fun ProviderStore.proactiveTargeted(call: ProactiveCall, session: ModelSession =
         TargetedModel(targetOf(cfg), meteredWith(cfg, role, session, UsagePurpose.Proactive, ::checkProactiveBudget, call, ::checkProactiveRetry))
     }
 
-/** 主动能力用的那条配置和它的用途:轻量模型,没有时用主模型。只读一次配置。 */
+/** 主动能力用的那条配置和它的用途:主模型。只读一次配置。 */
 internal fun ProviderStore.proactiveConfig(): Pair<ModelRole, ProviderConfig>? =
-    configFor(ModelRole.Light)?.let { ModelRole.Light to it } ?: configFor(ModelRole.Main)?.let { ModelRole.Main to it }
+    configFor(ModelRole.Main)?.let { ModelRole.Main to it }
 
 internal fun ProviderStore.targetOf(cfg: ProviderConfig) = TriageTarget(cfg.providerId, provider(cfg.providerId)?.name ?: cfg.name, cfg.model)
 

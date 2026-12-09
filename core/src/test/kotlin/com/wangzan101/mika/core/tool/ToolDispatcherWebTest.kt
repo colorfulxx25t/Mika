@@ -62,7 +62,7 @@ class ToolDispatcherWebTest {
         val o = plain.execute(call("phone_observe")).content
         assertFalse("surface" in o); assertEquals("com.x", o.s("currentApp"))
         // 网页的整套工具都在(看图的几个要有看图模型,站点命令要有声明了命令的站点知识)
-        val vision = setOf(Verb.Screenshot, Verb.Describe, Verb.FindVisually, Verb.SiteCommand)
+        val vision = setOf(Verb.Screenshot, Verb.SiteCommand)
         assertEquals(WEB_TOOLS.filter { verb(it) !in vision }.toSet(), d().definitions().map { it.name }.filter { it.startsWith("web_") }.toSet())
     }
 
@@ -196,8 +196,7 @@ class ToolDispatcherWebTest {
 
     /** 裁定:网页数据脚本只读运行,轻量模型也可以用。 */
     @Test fun evaluateJsStaysAllowedForTheLightModel() {
-        assertFalse(com.wangzan101.mika.core.agent.ModelRouter.mainOnly("web_evaluate_js", verb("web_evaluate_js")))
-    }
+            }
 
     @Test fun browserToolsAreNotBatchable() {
         val (steps, problem) = BatchRunner.parse(

@@ -17,7 +17,6 @@ import com.wangzan101.mika.core.testing.PromptSurface
 import com.wangzan101.mika.core.tool.FakeScreen
 import com.wangzan101.mika.core.tool.ToolDispatcher
 import com.wangzan101.mika.core.screen.vision.JvmTestImageOps
-import com.wangzan101.mika.core.screen.vision.VisionService
 import com.wangzan101.mika.core.screen.vision.says
 import com.wangzan101.mika.core.cap.web.FakeWebPort
 import kotlinx.coroutines.runBlocking
@@ -72,7 +71,7 @@ class PromptSurfaceTest {
         "everything" to MemoryStore(Mem(), clock = { 1L }, ids = { "m" }).let { mem ->
             Combo({
                 toolDispatcher(
-                    FakeScreen(), visionEnabled = true, skills = GuideCatalog.loadBundled(), vision = VisionService(says(), JvmTestImageOps),
+                    FakeScreen(), visionEnabled = true, skills = GuideCatalog.loadBundled(),
                     web = FakeWebPort(), inlineScreen = true, deepLinks = true,
                     memory = mem, utterances = UserUtterances(), sandbox = FakeSandbox(SandboxStatus.Ready(network = false)), workspace = { "w" },
                     personalSkills = com.wangzan101.mika.core.learn.skills.InMemoryPersonalSkills(),

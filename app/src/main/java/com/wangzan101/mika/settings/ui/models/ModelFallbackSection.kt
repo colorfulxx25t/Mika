@@ -19,11 +19,7 @@ internal fun FallbackSection(
     onClearFallback: (ModelRole, Int) -> Unit,
     onMoveFallback: (ModelRole, Int, Int) -> Unit = { _, _, _ -> },
 ) {
-    val shouldShow = when (role) {
-        ModelRole.Main -> ui.roles.main != null
-        ModelRole.Vision -> ui.roles.vision is RoleChoice.Model
-        ModelRole.Light -> ui.roles.light is RoleChoice.Model
-    }
+    val shouldShow = ui.roles.main != null
     if (!shouldShow) return
 
     val roleLabel = ModelsCopy.roleLabel(role)

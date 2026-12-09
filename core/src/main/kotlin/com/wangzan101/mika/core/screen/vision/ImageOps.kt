@@ -16,6 +16,12 @@ interface ImageOps {
     /** 在 [box] 外扩 [expandPx] 处画红框。 */
     fun drawFrame(img: ByteArray, box: IntArray, expandPx: Int = 3, strokePx: Int = 4): ByteArray
 
+    /**
+     * 叠加 0–999 坐标网格:在横竖各 100..900 处画细线(每 100 一格,共 10×10 格)。
+     * 只在发给模型的那份副本上画;存档原图与录像帧不过这一步。
+     */
+    fun drawGrid(img: ByteArray): ByteArray
+
     fun crop(img: ByteArray, box: IntArray): ByteArray
 
     fun scale(img: ByteArray, factor: Double): ByteArray

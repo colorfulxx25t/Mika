@@ -36,21 +36,13 @@ class RolePickerActions(
     val pick: (String, String) -> Unit = { _, _ -> },
     /** 手填的模型名(服务商 id, 模型名):先试调用,通了才选。 */
     val pickManual: (String, String) -> Unit = { _, _ -> },
-    /** 看图、轻量的固定选项(用主模型、不用)。 */
+    /** 固定选项(瘦身版只剩主模型,入口保留)。 */
     val choose: (RoleChoice) -> Unit = {},
-    /** 选一个模型组。 */
-    val chooseGroup: (String) -> Unit = {},
-    /** 打开模型组管理页。 */
-    val manageGroups: () -> Unit = {},
     val addProvider: () -> Unit = {},
 )
 
-/** 选择页顶上的固定选项:看图「用主模型」「不用」,轻量「用主模型」;主模型没有。 */
-internal fun fixedChoices(role: ModelRole): List<RoleChoice> = when (role) {
-    ModelRole.Main -> emptyList()
-    ModelRole.Vision -> listOf(RoleChoice.SameAsMain, RoleChoice.Off)
-    ModelRole.Light -> listOf(RoleChoice.SameAsMain)
-}
+/** 选择页顶上的固定选项;瘦身版只有主模型,没有固定选项。 */
+internal fun fixedChoices(role: ModelRole): List<RoleChoice> = emptyList()
 
 /**
  * 选择对话用途，按服务商分组展示可选模型。看图、轻量还提供固定选项。
@@ -70,23 +62,6 @@ fun RolePickerContent(ui: ModelSetupUi, role: ModelRole, actions: RolePickerActi
         val hint = hintOverride ?: ModelsCopy.roleHint(role)
         if (hint.isNotEmpty()) {
             PageIntro(hint)
-        }
-        if (ui.groups.isNotEmpty()) {
-            GroupLabel(ModelsCopy.GROUPS)
-            GroupCard {
-                ui.groups.forEachIndexed { i, g ->
-                    val ok = ui.usable(g, role)
-                    RadioRow(
-                        g.name, selected = ui.roles[role] == RoleChoice.Group(g.id),
-                        onClick = { if (ok) actions.chooseGroup(g.id) }, first = i == 0, enabled = ok,
-                        subtitle = if (ok) ModelsCopy.groupCount(g.enabledMembers.size)
-                        else if (role == ModelRole.Vision) ModelsCopy.GROUP_VISION_NEEDS_EYES else ModelsCopy.GROUP_MAIN_NEEDS_TOOLS,
-                    )
-                }
-            }
-            GroupCard(Modifier.padding(top = 8.dp)) {
-                ListRow(MikaIcons.Plus, ModelsCopy.GROUPS, first = true, titleColor = c.accent, tone = TileTone.Accent, onClick = actions.manageGroups)
-            }
         }
         val fixed = fixedChoices(role)
         if (fixed.isNotEmpty()) {
@@ -108,7 +83,7 @@ fun RolePickerContent(ui: ModelSetupUi, role: ModelRole, actions: RolePickerActi
             groups = groups,
             pick = actions.pick,
             isSelected = { providerId, model -> pickedOverride?.invoke(providerId, model) ?: ui.picked(role, providerId, model) },
-            forVision = role == ModelRole.Vision,
+            forVision = false,
             exclude = exclude,
             pickManual = actions.pickManual,
             manualState = ui.manualPick,

@@ -6,14 +6,12 @@ import com.wangzan101.mika.core.screen.observation.Untrusted
 import com.wangzan101.mika.core.model.Author
 import com.wangzan101.mika.core.model.Capabilities
 import com.wangzan101.mika.core.model.ChatModel
-import com.wangzan101.mika.core.model.GroupMember
 import com.wangzan101.mika.core.model.KeyPoolManager
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.MemberKey
 import com.wangzan101.mika.core.model.Message
 import com.wangzan101.mika.core.model.ModelEndpoint
 import com.wangzan101.mika.core.model.ModelError
-import com.wangzan101.mika.core.model.ModelGroup
 import com.wangzan101.mika.core.model.ModelProtocol
 import com.wangzan101.mika.core.model.ModelReply
 import com.wangzan101.mika.core.model.ModelRole
@@ -162,9 +160,6 @@ class ProviderStoreTest {
             "DeepSeek", ProviderConfig.Kind.OpenAiCompat, "https://api.deepseek.com", "dk",
             listOf(ListedModel("deepseek-chat")),
         )
-        s.health.noteFailure(MemberKey(p.id, "llama3"), ModelError.Network())
-        s.health.noteFailure(MemberKey(other.id, "deepseek-chat"), ModelError.Network())
-        assertFalse(s.health.available(MemberKey(p.id, "llama3")))
 
         assertEquals(BaseUrlUpdate.Updated, s.updateProviderBaseUrl(p.id, "  http://machine.local:11434/v1/ "))
 
@@ -179,8 +174,6 @@ class ProviderStoreTest {
         val mainCfg = s.configFor(ModelRole.Main)!!
         assertEquals(p.id, mainCfg.providerId)
         assertEquals("http://machine.local:11434/v1", mainCfg.baseUrl)
-        assertTrue(s.health.available(MemberKey(p.id, "llama3")))
-        assertFalse(s.health.available(MemberKey(other.id, "deepseek-chat")))
 
         val reloaded = store()
         val persisted = reloaded.provider(p.id)!!
@@ -297,7 +290,6 @@ class ProviderStoreTest {
                 val mainCaps = Capabilities(toolCalls = true, vision = false, contextTokens = 128_000, reasoning = false)
                 assertTrue(s.use(ModelRole.Main, p.id, "routed-chat", mainCaps))
                 val mainCfg = s.configFor(ModelRole.Main)!!
-                assertTrue(s.saveGroup(ModelGroup("g1", "Pool", members = listOf(GroupMember(mainCfg.id)))))
                 assertTrue(s.setModelContext(mainCfg.id, ModelContextSettings(windowTokens = 200_000, readTimeoutSeconds = 90)))
                 assertTrue(s.setModelVision(p.id, "routed-chat", true))
                 assertTrue(s.setDailyTokenBudget(p.id, 100_000))
@@ -311,7 +303,6 @@ class ProviderStoreTest {
                 assertTrue(updated.models!!.all { it.endpoint == null })
                 assertEquals(listOf("sk-secret"), s.providerKeys(p.id))
                 assertEquals(mainCfg.id, s.configFor(ModelRole.Main)?.id)
-                assertEquals(listOf(mainCfg.id), s.group("g1")?.members?.map { it.configId })
                 assertEquals(ModelContextSettings(windowTokens = 200_000, readTimeoutSeconds = 90), updated.contextSettings["routed-chat"])
                 assertEquals(mapOf("routed-chat" to true), updated.visionOverrides)
                 assertEquals(100_000L, updated.dailyTokenBudget)
@@ -338,7 +329,6 @@ class ProviderStoreTest {
                 val reloaded = ProviderStore(tmp.root, AesGcmKeyCipher { key }, userAgent = "Mika/1.2.3")
                 val persisted = reloaded.provider(p.id)!!
                 assertTrue(persisted.models!!.all { it.endpoint == null })
-                assertEquals(listOf(mainCfg.id), reloaded.group("g1")?.members?.map { it.configId })
                 assertEquals(ModelContextSettings(windowTokens = 200_000, readTimeoutSeconds = 90), persisted.contextSettings["routed-chat"])
 
                 newServer.enqueue(
@@ -417,16 +407,11 @@ class ProviderStoreTest {
             listOf(ListedModel("gpt-x"), ListedModel("gpt-y")))
         val plan = s.connect("ChatGPT", ProviderConfig.Kind.ChatGpt, base, null, listOf(ListedModel("gpt-x")))
         assertTrue(s.use(ModelRole.Main, api.id, "gpt-x", none))
-        assertTrue(s.use(ModelRole.Light, plan.id, "gpt-x", none))
-        assertTrue(s.use(ModelRole.Vision, api.id, "gpt-y", none))
         assertTrue(s.setModelServiceTier(api.id, "gpt-x", OpenAiServiceTier.Fast))
-        assertTrue(s.setModelServiceTier(plan.id, "gpt-x", OpenAiServiceTier.Ultrafast))
 
         val reloaded = store()
         reloaded.modelFor(ModelRole.Main)
-        reloaded.modelForRoleConfig(ModelRole.Light, reloaded.configFor(ModelRole.Light)!!.id)
-        reloaded.modelFor(ModelRole.Vision)
-        assertEquals(listOf(OpenAiServiceTier.Fast, OpenAiServiceTier.Ultrafast, null), setups.map { it.serviceTier })
+        assertEquals(listOf(OpenAiServiceTier.Fast), setups.map { it.serviceTier })
 
         assertTrue(reloaded.setModelServiceTier(api.id, "gpt-x", null))
         store().modelFor(ModelRole.Main)
@@ -507,30 +492,16 @@ class ProviderStoreTest {
         s.saveAsMain(cfg("m"), "sk-m")
         // 没人用的配置下一次写入时会被清掉:存一个、马上放进链
         listOf("a", "b", "c").forEachIndexed { i, id -> s.save(cfg(id), "sk-$id"); assertTrue(s.setFallback(ModelRole.Main, i, id)) }
-        listOf("va", "vb").forEachIndexed { i, id ->
-            s.save(cfg(id, vision = true), "sk-$id"); assertTrue(s.setFallback(ModelRole.Vision, i, id))
-        }
-        assertTrue(s.setFallback(ModelRole.Light, 0, "a"))
-        assertTrue(s.setFallback(ModelRole.Light, 1, "b"))
 
         assertTrue(s.moveFallback(ModelRole.Main, 2, 1))
         assertEquals(listOf("a", "c", "b"), s.roles.value.fallbacks(ModelRole.Main))
-        assertEquals(listOf("va", "vb"), s.roles.value.fallbacks(ModelRole.Vision))
-        assertEquals(listOf("a", "b"), s.roles.value.fallbacks(ModelRole.Light))
-
-        assertTrue(s.moveFallback(ModelRole.Light, 0, 1))
-        assertEquals(listOf("b", "a"), s.roles.value.fallbacks(ModelRole.Light))
-        assertEquals(listOf("a", "c", "b"), s.roles.value.fallbacks(ModelRole.Main))
 
         // 越界什么也不改
-        assertFalse(s.moveFallback(ModelRole.Vision, 1, 2))
         assertFalse(s.moveFallback(ModelRole.Main, -1, 0))
-        assertEquals(listOf("va", "vb"), s.roles.value.fallbacks(ModelRole.Vision))
+        assertEquals(listOf("a", "c", "b"), s.roles.value.fallbacks(ModelRole.Main))
 
         val reloaded = store()
         assertEquals(listOf("a", "c", "b"), reloaded.roles.value.fallbacks(ModelRole.Main))
-        assertEquals(listOf("va", "vb"), reloaded.roles.value.fallbacks(ModelRole.Vision))
-        assertEquals(listOf("b", "a"), reloaded.roles.value.fallbacks(ModelRole.Light))
     }
 
     @Test fun mainFallbackRejectsUnknownConfig() {
@@ -622,8 +593,8 @@ class ProviderStoreTest {
         val backup = s.connect("Gateway", ProviderConfig.Kind.OpenAiCompat,
             "https://backup.test/v1", "backup-key", listOf(ListedModel("m1")))
         s.use(ModelRole.Main, primary.id, "m1", none)
-        s.use(ModelRole.Light, backup.id, "m1", none)
-        assertTrue(s.setMainFallback(0, s.configFor(ModelRole.Light)!!.id))
+        val backupId = s.ensureConfigId(backup.id, "m1", none)!!
+        assertTrue(s.setMainFallback(0, backupId))
 
         assertEquals(listOf(backup.id), s.mainFallbackChain().second)
     }
@@ -707,7 +678,6 @@ class ProviderStoreTest {
         val s = store()
         val provider = connected(s)
         assertTrue(s.use(ModelRole.Main, provider.id, "m1", none))
-        assertTrue(s.use(ModelRole.Vision, provider.id, "m2", none))
         val existing = File(tmp.root, "providers.json")
         val stored = existing.readText()
         val entryStart = "\"id\":\"${provider.id}\",\"name\""
@@ -719,7 +689,6 @@ class ProviderStoreTest {
         assertEquals(setOf("m1"), reopened.provider(provider.id)?.ttsModels)
         reopened.rememberModels(provider.id, listOf(ListedModel("m1"), ListedModel("m2")))
         assertEquals("m1", reopened.configFor(ModelRole.Main)?.model)
-        assertEquals("m2", reopened.configFor(ModelRole.Vision)?.model)
         assertEquals(reopened.roles.value, store().roles.value)
     }
 
@@ -778,19 +747,13 @@ class ProviderStoreTest {
     @Test fun modelContextSurvivesPruningAndIsSharedOnlyWithinTheSameProviderAndModel() {
         val s = store()
         val first = connected(s)
-        val second = connected(s, "Other")
         s.use(ModelRole.Main, first.id, "m1", none)
-        s.use(ModelRole.Vision, second.id, "m1", none)
         val cfg = s.configFor(ModelRole.Main)!!
         val saved = ModelContextSettings(1_000_000, 600_000)
         assertTrue(s.setModelContext(cfg.id, saved))
-        for (role in listOf(ModelRole.Main, ModelRole.Light)) {
-            val caps = s.modelFor(role)!!.capabilities
-            assertEquals(1_000_000, caps.contextTokens)
-            assertEquals(600_000, caps.compactionTriggerTokens)
-        }
-        assertEquals(64_000, s.modelFor(ModelRole.Vision)!!.capabilities.contextTokens)
-        assertNull(s.modelFor(ModelRole.Vision)!!.capabilities.compactionTriggerTokens)
+        val caps = s.modelFor(ModelRole.Main)!!.capabilities
+        assertEquals(1_000_000, caps.contextTokens)
+        assertEquals(600_000, caps.compactionTriggerTokens)
         s.use(ModelRole.Main, first.id, "m2", none)
         assertNull(s.modelFor(ModelRole.Main)!!.capabilities.compactionTriggerTokens)
         assertFalse(s.setModelContext(cfg.id, ModelContextSettings()))
@@ -829,8 +792,6 @@ class ProviderStoreTest {
         assertEquals(120_000L, s.readTimeoutMsFor(ModelRole.Main))
         assertTrue(s.setModelContext(s.configFor(ModelRole.Main)!!.id, ModelContextSettings(readTimeoutSeconds = 600)))
         assertEquals(600_000L, s.readTimeoutMsFor(ModelRole.Main))
-        // 轻量没单独配时跟着主模型
-        assertEquals(600_000L, s.readTimeoutMsFor(ModelRole.Light))
     }
 
     @Test fun configuredReadTimeoutAppliesToTheRealHttpClient() = runTest {
@@ -884,13 +845,12 @@ class ProviderStoreTest {
         val deepseek = s.connect("DeepSeek", ProviderConfig.Kind.OpenAiCompat, "https://api.deepseek.com", "k", listOf(ListedModel("deepseek-flash")))
         val other = connected(s)
         s.use(ModelRole.Main, deepseek.id, "deepseek-flash", none)
-        s.use(ModelRole.Light, other.id, "m1", none)
-        // 用户给另一条配置单独写过窗口:不动
-        assertTrue(s.setModelContext(s.configFor(ModelRole.Light)!!.id, ModelContextSettings(windowTokens = 32_000)))
+        // 用户单独写过窗口的不动:给另一条配置写一份,重开后仍在
+        val otherId = s.ensureConfigId(other.id, "m1", none)!!
+        assertTrue(s.setModelContext(otherId, ModelContextSettings(windowTokens = 32_000)))
         val reloaded = store()
         assertEquals(1_000_000, reloaded.configFor(ModelRole.Main)!!.capabilities.contextTokens)
-        // 预设默认没变的(示例地址不对应任何预设)和用户写过的都不动
-        assertEquals(64_000, reloaded.configFor(ModelRole.Light)!!.capabilities.contextTokens)
+        assertEquals(32_000, reloaded.provider(other.id)!!.contextSettings["m1"]!!.windowTokens)
     }
 
     @Test fun manualTriggerUsesCoreBoundsAndASmallerReselectedWindowKeepsTheStoredValue() {
@@ -925,6 +885,13 @@ class ProviderStoreTest {
             store().provider(p.id)!!.contextSettings)
     }
 
+    @Test
+    fun freshInstallHasNoMain() {
+        val s = store()
+        assertEquals(RoleChoices(), s.roles.value)
+        assertNull(s.modelFor(ModelRole.Main))
+    }
+
     @Test fun failedContextSaveLeavesBothTheStoredAndActiveModelAloneAndCanBeRetried() {
         val s = store()
         val p = connected(s)
@@ -941,58 +908,19 @@ class ProviderStoreTest {
         assertEquals(saved, store().provider(p.id)!!.contextSettings["m1"])
     }
 
-    @Test
-    fun freshInstallHasNoMainVisionOffAndLightSameAsMain() {
-        val s = store()
-        assertEquals(RoleChoices(main = null, vision = RoleChoice.Off, light = RoleChoice.SameAsMain), s.roles.value)
-        assertNull(s.modelFor(ModelRole.Main))
-        assertNull(s.modelFor(ModelRole.Vision))
-        assertNull(s.modelFor(ModelRole.Light))
-    }
+
 
     @Test
-    fun lightSameAsMainResolvesToMainAndVisionStaysOffEvenIfMainCanSee() {
+    fun mainKeepsItsListedCapabilitiesWhenChosen() {
         val s = store()
         s.saveAsMain(cfg("a", vision = true), "sk-a")
-        assertEquals("a", s.configFor(ModelRole.Light)?.id)
-        // 不再有「主模型能看图就兼任看图」的隐含规则
-        assertNull(s.configFor(ModelRole.Vision))
+        assertEquals("a", s.configFor(ModelRole.Main)?.id)
         val m = s.modelFor(ModelRole.Main)
         assertEquals("套上计量后能力照旧(临时:每 16 轮折一次)", cfg("a", vision = true).capabilities.copy(compactionEveryRounds = TEMP_COMPACTION_EVERY_ROUNDS), m?.capabilities)
         assertEquals("a" to "sk-a", built.single().first.id to built.single().second)
     }
 
-    @Test
-    fun visionSameAsMainUsesMainAndMainItselfSeesUntilSwitchedAway() {
-        val s = store()
-        s.saveAsMain(cfg("a", vision = false), "sk-a")
-        assertTrue(s.choose(ModelRole.Vision, RoleChoice.SameAsMain))
-        val v = s.configFor(ModelRole.Vision)!!
-        assertEquals("a", v.id)
-        assertTrue("用户说主模型能看图,看图这一路照发截图", v.capabilities.vision)
-        s.modelFor(ModelRole.Vision)
-        assertTrue(built.last().first.capabilities.vision)
-        assertEquals("sk-a", built.last().second)
-        assertTrue("用户说了主模型能看图,主模型自己办事也直接看截图", s.configFor(ModelRole.Main)!!.capabilities.vision)
-        // 重开仍在
-        assertEquals(RoleChoice.SameAsMain, store().roles.value.vision)
-        assertTrue(s.choose(ModelRole.Vision, RoleChoice.Off))
-        assertFalse("换走了就回到存着的标记", s.configFor(ModelRole.Main)!!.capabilities.vision)
-    }
 
-    @Test
-    fun pickingTheMainModelAsVisionModelMakesMainSeeAndSwitchingAwayUndoesIt() {
-        val s = store()
-        val p = connected(s)
-        assertTrue(s.use(ModelRole.Main, p.id, "m1", none))
-        assertTrue(s.use(ModelRole.Vision, p.id, "m1", none))
-        assertTrue(s.configFor(ModelRole.Main)!!.capabilities.vision)
-        s.modelFor(ModelRole.Main)
-        assertTrue("建出来的主模型附图", built.last().first.capabilities.vision)
-        assertTrue(s.use(ModelRole.Vision, p.id, "m2", none))
-        assertFalse("看图换成别的模型,主模型回到列表和初值说的", s.configFor(ModelRole.Main)!!.capabilities.vision)
-        assertFalse("没改存着的配置", store().list().first { it.model == "m1" }.capabilities.vision)
-    }
 
     @Test
     fun userSaysModelCanSeeOverridesUnknownAndPersists() {
@@ -1005,11 +933,9 @@ class ProviderStoreTest {
         val reopened = store()
         assertEquals(mapOf("m1" to true), reopened.provider(p.id)!!.visionOverrides)
         assertTrue("重开仍在", reopened.configFor(ModelRole.Main)!!.capabilities.vision)
-        // 用户也能关掉:看图用主模型时主模型也按用户说的不附图,看图这一路照旧
-        assertTrue(s.choose(ModelRole.Vision, RoleChoice.SameAsMain))
+        // 用户也能关掉
         assertTrue(s.setModelVision(p.id, "m1", false))
         assertFalse(s.configFor(ModelRole.Main)!!.capabilities.vision)
-        assertTrue(s.configFor(ModelRole.Vision)!!.capabilities.vision)
         assertFalse(s.setModelVision("missing", "m1", true))
     }
 
@@ -1028,12 +954,6 @@ class ProviderStoreTest {
         assertEquals(true, after.visionByUser)
     }
 
-    @Test
-    fun visionSameAsMainWithoutMainHasNoVisionModel() {
-        val s = store()
-        assertTrue(s.choose(ModelRole.Vision, RoleChoice.SameAsMain))
-        assertNull(s.configFor(ModelRole.Vision))
-    }
 
     @Test
     fun choicesTheRoleDoesNotTakeAreRejected() {
@@ -1041,7 +961,6 @@ class ProviderStoreTest {
         s.saveAsMain(cfg("a"), "sk-a")
         assertFalse(s.choose(ModelRole.Main, RoleChoice.SameAsMain))
         assertFalse(s.choose(ModelRole.Main, RoleChoice.Off))
-        assertFalse(s.choose(ModelRole.Light, RoleChoice.Off))
         assertFalse("不存在的配置", s.choose(ModelRole.Main, RoleChoice.Model("zzz")))
         assertEquals(RoleChoices(main = "a"), s.roles.value)
     }
@@ -1051,15 +970,9 @@ class ProviderStoreTest {
         val s = store()
         val p = connected(s)
         assertTrue(s.use(ModelRole.Main, p.id, "m1", none))
-        assertTrue(s.use(ModelRole.Vision, p.id, "m2", none))
         val main = s.configFor(ModelRole.Main)!!
-        val vision = s.configFor(ModelRole.Vision)!!
-        assertEquals("m1" to "m2", main.model to vision.model)
+        assertEquals("m1", main.model)
         assertTrue("选作主模型就记工具调用", main.capabilities.toolCalls)
-        assertTrue("选作看图就算能看图", vision.capabilities.vision)
-        // 轻量不要求任何能力
-        assertTrue(s.use(ModelRole.Light, p.id, "m2", none))
-        assertEquals(vision.id, s.configFor(ModelRole.Light)?.id)
         assertFalse(s.use(ModelRole.Main, "missing", "m1", none))
     }
 
@@ -1068,25 +981,10 @@ class ProviderStoreTest {
         val s = store()
         val p = connected(s)
         s.use(ModelRole.Main, p.id, "m1", none)
-        s.use(ModelRole.Light, p.id, "m1", none)
         assertEquals(1, s.list().size)
-        assertEquals(s.roles.value.main, (s.roles.value.light as RoleChoice.Model).configId)
         assertEquals("k", s.apiKey(s.roles.value.main!!))
     }
 
-    @Test
-    fun lightUsersGetTheLightModelAndNotTheMainOne() {
-        val s = store()
-        val p = connected(s)
-        s.use(ModelRole.Main, p.id, "m1", none)
-        s.use(ModelRole.Light, p.id, "m2", none)
-        built.clear()
-        s.modelFor(ModelRole.Light)
-        assertEquals("m2" to "k", built.single().first.model to built.single().second)
-        built.clear()
-        s.modelFor(ModelRole.Main)
-        assertEquals("m1", built.single().first.model)
-    }
 
     // ---------- 没人用的配置删掉 ----------
 
@@ -1095,10 +993,6 @@ class ProviderStoreTest {
         val s = store()
         val p = connected(s)
         s.use(ModelRole.Main, p.id, "m1", none)
-        s.use(ModelRole.Light, p.id, "m2", none)
-        assertEquals(listOf("m1", "m2"), s.list().map { it.model })
-        // 轻量改回用主模型:m2 没人用了
-        assertTrue(s.choose(ModelRole.Light, RoleChoice.SameAsMain))
         assertEquals(listOf("m1"), s.list().map { it.model })
         // 换主模型:m1 没人用了
         s.use(ModelRole.Main, p.id, "m2", none)
@@ -1108,16 +1002,6 @@ class ProviderStoreTest {
         assertEquals(listOf("m2"), store().list().map { it.model })
     }
 
-    @Test
-    fun visionSameAsMainKeepsTheMainConfigAndNothingElse() {
-        val s = store()
-        val p = connected(s)
-        s.use(ModelRole.Main, p.id, "m1", none)
-        s.use(ModelRole.Vision, p.id, "m2", none)
-        s.choose(ModelRole.Vision, RoleChoice.SameAsMain)
-        assertEquals(listOf("m1"), s.list().map { it.model })
-        assertEquals(setOf(s.roles.value.main), s.roles.value.referenced)
-    }
 
     @Test
     fun loadDropsUnusedConfigsAndChoicesPointingNowhere() {
@@ -1127,10 +1011,11 @@ class ProviderStoreTest {
         assertEquals(2, s.list().size)
         val reopened = store()
         assertEquals(listOf("a"), reopened.list().map { it.id })
-        // 手改坏的文件:看图指向不存在的配置,退回不用
+        // 手改坏的文件:主模型指向不存在的配置,退回没选
         val f = File(tmp.root, "providers.json")
-        f.writeText(f.readText().replace("\"Vision\":{\"use\":\"none\"}", "\"Vision\":{\"use\":\"model\",\"config\":\"gone\"}"))
-        assertEquals(RoleChoice.Off, store().roles.value.vision)
+        f.writeText(f.readText().replace("\"config\":\"a\"", "\"config\":\"gone\""))
+        assertNull(store().roles.value.main)
+        assertTrue(store().list().isEmpty())
     }
 
     // ---------- Key ----------
@@ -1262,9 +1147,8 @@ class ProviderStoreTest {
         val s = store()
         val p = connected(s, key = "k1")
         s.use(ModelRole.Main, p.id, "m1", none)
-        s.use(ModelRole.Light, p.id, "m2", none)
         s.updateProviderKey(p.id, "k2")
-        assertEquals(listOf("k2", "k2"), s.list().map { s.apiKey(it.id) })
+        assertEquals(listOf("k2"), s.list().map { s.apiKey(it.id) })
         s.modelFor(ModelRole.Main)
         assertEquals("k2", built.last().second)
         // Key 文件里只有一份(按服务商存)
@@ -1295,11 +1179,9 @@ class ProviderStoreTest {
         val p = connected(s, key = "k1")
         s.save(cfg("other"), "sk-o")
         s.choose(ModelRole.Main, RoleChoice.Model("other"))
-        s.use(ModelRole.Vision, p.id, "m2", none)
-        s.use(ModelRole.Light, p.id, "m1", none)
         s.removeProvider(p.id)
         assertEquals(listOf("other"), s.list().map { it.id })
-        assertEquals(RoleChoices(main = "other", vision = RoleChoice.Off, light = RoleChoice.SameAsMain), s.roles.value)
+        assertEquals(RoleChoices(main = "other"), s.roles.value)
         assertNull(s.providerKey(p.id))
         assertEquals(listOf("P other"), s.providers.value.map { it.name })
         // 重开后数据一致
@@ -1314,15 +1196,11 @@ class ProviderStoreTest {
     fun removingTheMainProviderLeavesMainUnsetAndKeepsOtherRoles() {
         val s = store()
         val a = connected(s, "A")
-        val b = connected(s, "B")
         s.use(ModelRole.Main, a.id, "m1", none)
-        s.use(ModelRole.Vision, b.id, "m1", none)
         s.removeProvider(a.id)
         assertNull(s.roles.value.main)
-        assertEquals(b.id, s.configFor(ModelRole.Vision)?.providerId)
         // 重开时不会把剩下的那条当成主模型(那是旧版本的规则)
         assertNull(store().roles.value.main)
-        assertEquals(b.id, store().configFor(ModelRole.Vision)?.providerId)
     }
 
     // ---------- 旧版本的文件 ----------
@@ -1356,42 +1234,76 @@ class ProviderStoreTest {
         // Key 归到服务商
         assertEquals("sk-ds", s.providerKey(ds.id))
         assertEquals("sk-local", s.providerKey(local.id))
-        // 显式指定的照旧;没人用的 c1 删掉
-        assertEquals(RoleChoices(main = "c2", vision = RoleChoice.Model("c3"), light = RoleChoice.SameAsMain), s.roles.value)
-        assertEquals(listOf("c2", "c3"), s.list().map { it.id })
-        assertEquals(listOf(ds.id, local.id), s.list().map { it.providerId })
+        // 显式指定的主模型照旧;旧 vision/light 字段丢弃,没人用的 c1、c3 删掉
+        assertEquals(RoleChoices(main = "c2"), s.roles.value)
+        assertEquals(listOf("c2"), s.list().map { it.id })
+        assertEquals(listOf(ds.id), s.list().map { it.providerId })
         assertEquals("deepseek-reasoner", s.configFor(ModelRole.Main)?.model)
-        s.modelFor(ModelRole.Vision)
-        assertEquals("c3" to "sk-local", built.last().first.id to built.last().second)
         // 按配置 id 存的旧 Key 清掉了
         val keys = kotlinx.serialization.json.Json.parseToJsonElement(File(tmp.root, "provider-keys.json").readText())
         assertEquals(setOf(ds.id, local.id), (keys as kotlinx.serialization.json.JsonObject).keys)
     }
 
     @Test
+    fun legacyGroupMainMigratesToItsFirstUsableMemberWithoutLosingProvidersOrKeys() {
+        // 旧格式 uses 指向模型组:Main 记成 {"use":"group","group":"g1"},组在 groups 段
+        File(tmp.root, "providers.json").writeText(
+            """{"providers":[""" +
+                legacy("c1", "DeepSeek", "https://api.deepseek.com", "deepseek-chat") + "," +
+                legacy("c2", "DeepSeek", "https://api.deepseek.com/", "deepseek-reasoner") + "," +
+                legacy("c3", "", "http://192.168.1.5:8000/v1", "local", vision = true) +
+                """],"uses":{"Main":{"use":"group","group":"g1"}},""" +
+                """"groups":[{"id":"g1","members":[""" +
+                """{"config":"gone","priority":0,"enabled":true},""" +
+                """{"config":"c2","priority":1,"enabled":true},""" +
+                """{"config":"c1","priority":2,"enabled":false},""" +
+                """{"config":"c3","priority":3,"enabled":true}]}]}""",
+        )
+        File(tmp.root, "provider-keys.json").writeText("""{"c1":"${enc("sk-ds")}","c2":"${enc("sk-ds")}","c3":"${enc("sk-local")}"}""")
+        val s = store()
+        // 主模型 = 组里配置还在的启用成员中 priority 最小的:「gone」不存在、c1 被禁用 → c2
+        assertEquals(RoleChoices(main = "c2"), s.roles.value)
+        assertEquals("deepseek-reasoner", s.configFor(ModelRole.Main)?.model)
+        // 服务商和 Key 一个不丢:按服务商归组,密文原样保留
+        val ds = s.providers.value.first { it.name == "DeepSeek" }
+        val local = s.providers.value.first { it.name == "192.168.1.5" }
+        assertEquals("sk-ds", s.providerKey(ds.id))
+        assertEquals("sk-local", s.providerKey(local.id))
+        // 没人用的配置删掉,服务商和 Key 还在
+        assertEquals(listOf("c2"), s.list().map { it.id })
+        // 文件已重写成新格式:groups 段没了,uses 记具体配置
+        val raw = File(tmp.root, "providers.json").readText()
+        assertFalse(raw.contains("\"groups\""))
+        val root = kotlinx.serialization.json.Json.parseToJsonElement(raw) as kotlinx.serialization.json.JsonObject
+        val main = root["uses"] as kotlinx.serialization.json.JsonObject
+        val choice = main["Main"] as kotlinx.serialization.json.JsonObject
+        assertEquals("model", (choice["use"] as kotlinx.serialization.json.JsonPrimitive).content)
+        assertEquals("c2", (choice["config"] as kotlinx.serialization.json.JsonPrimitive).content)
+    }
+
+    @Test
     fun legacyDefaultsAreWrittenOutAsTheyWorked() {
-        // 没指定主模型:那时用第一个配置;它不能看图,所以看图不用;轻量跟随主模型
+        // 没指定主模型:用第一个配置
         writeLegacyFiles(roles = "{}")
         val s = store()
-        assertEquals(RoleChoices(main = "c1", vision = RoleChoice.Off, light = RoleChoice.SameAsMain), s.roles.value)
+        assertEquals(RoleChoices(main = "c1"), s.roles.value)
         assertEquals(listOf("c1"), s.list().map { it.id })
         assertTrue(File(tmp.root, "providers.json").readText().contains("\"uses\""))
     }
 
     @Test
-    fun legacyMainThatCanSeeKeepsServingVision() {
+    fun legacyLightFieldIsDroppedAndItsConfigPruned() {
         writeLegacyFiles(roles = """{"Main":"c3","Light":"c1"}""")
         val s = store()
-        assertEquals(RoleChoices(main = "c3", vision = RoleChoice.SameAsMain, light = RoleChoice.Model("c1")), s.roles.value)
-        assertEquals("c3", s.configFor(ModelRole.Vision)?.id)
-        assertEquals(listOf("c1", "c3"), s.list().map { it.id })
+        assertEquals(RoleChoices(main = "c3"), s.roles.value)
+        assertEquals(listOf("c3"), s.list().map { it.id })
     }
 
     @Test
     fun legacyRolesPointingToMissingConfigsFallBackToTheOldDefaults() {
         writeLegacyFiles(roles = """{"Main":"gone","Vision":"gone"}""")
         val s = store()
-        assertEquals(RoleChoices(main = "c1", vision = RoleChoice.Off, light = RoleChoice.SameAsMain), s.roles.value)
+        assertEquals(RoleChoices(main = "c1"), s.roles.value)
     }
 
     @Test
@@ -1426,7 +1338,9 @@ class ProviderStoreTest {
         File(tmp.root, "provider-keys.json").writeText(kotlinx.serialization.json.JsonObject(legacyKeys + newKeys).toString())
         val s = store()
         assertEquals(2, s.providers.value.size)
-        assertEquals(listOf("sk-ds", "sk-local"), listOf("c2", "c3").map { s.apiKey(it) })
+        val ds = s.providers.value.first { it.name == "DeepSeek" }
+        val local = s.providers.value.first { it.name == "192.168.1.5" }
+        assertEquals(listOf("sk-ds", "sk-local"), listOf(s.providerKey(ds.id), s.providerKey(local.id)))
         val keys = kotlinx.serialization.json.Json.parseToJsonElement(File(tmp.root, "provider-keys.json").readText())
         assertEquals(s.providers.value.map { it.id }.toSet(), (keys as kotlinx.serialization.json.JsonObject).keys)
     }
@@ -1434,46 +1348,29 @@ class ProviderStoreTest {
     // ---------- 看图定位已验证 ----------
 
     @Test
-    fun groundingVerifiedFollowsTheVisionModelAndPersists() {
+    fun groundingVerifiedFollowsTheMainModelAndPersists() {
         val s = store()
+        // 主模型没选时不动
+        s.setVisionGroundingVerified(true)
         val p = connected(s)
-        s.use(ModelRole.Main, p.id, "m1", none)
-        // 没有看图模型时不动
-        s.setVisionGroundingVerified(true)
-        assertFalse(s.list().single().capabilities.groundingVerified)
-        s.use(ModelRole.Vision, p.id, "m2", none)
-        s.setVisionGroundingVerified(true)
-        assertTrue(s.configFor(ModelRole.Vision)!!.capabilities.groundingVerified)
+        assertTrue(s.use(ModelRole.Main, p.id, "m1", none))
         assertFalse(s.configFor(ModelRole.Main)!!.capabilities.groundingVerified)
-        assertTrue(store().configFor(ModelRole.Vision)!!.capabilities.groundingVerified)
-        // 看图用主模型时改的是主模型那条
-        s.choose(ModelRole.Vision, RoleChoice.SameAsMain)
-        assertFalse(s.configFor(ModelRole.Vision)!!.capabilities.groundingVerified)
         s.setVisionGroundingVerified(true)
         assertTrue(s.configFor(ModelRole.Main)!!.capabilities.groundingVerified)
+        assertTrue(store().configFor(ModelRole.Main)!!.capabilities.groundingVerified)
     }
 
     @Test
     fun roleChoicesResolveAndValidate() {
-        val r = RoleChoices(main = "a", vision = RoleChoice.SameAsMain, light = RoleChoice.Model("b"))
-        assertEquals("a", r.resolve(ModelRole.Vision))
-        assertEquals("b", r.resolve(ModelRole.Light))
-        assertFalse(r.sameModel(ModelRole.Main, ModelRole.Light))
-        assertTrue(r.sameModel(ModelRole.Main, ModelRole.Vision))
-        assertTrue(RoleChoices(main = "a").sameModel(ModelRole.Main, ModelRole.Light))
-        assertFalse(RoleChoices().sameModel(ModelRole.Main, ModelRole.Light))
-        // 主模型是组:轻量用主模型时算同一个,轻量另选了模型或别的组不算
-        assertTrue(RoleChoices(mainGroup = "g").sameModel(ModelRole.Main, ModelRole.Light))
-        assertFalse(RoleChoices(mainGroup = "g", light = RoleChoice.Model("b")).sameModel(ModelRole.Main, ModelRole.Light))
-        assertFalse(RoleChoices(mainGroup = "g", light = RoleChoice.Group("h")).sameModel(ModelRole.Main, ModelRole.Light))
-        assertTrue(RoleChoices(mainGroup = "g", light = RoleChoice.Group("g")).sameModel(ModelRole.Main, ModelRole.Light))
-        assertFalse(RoleChoices(main = "a", light = RoleChoice.Group("g")).sameModel(ModelRole.Main, ModelRole.Light))
-        assertFalse(RoleChoices(mainGroup = "g").sameModel(ModelRole.Main, ModelRole.Vision))
+        val r = RoleChoices(main = "a", mainFallbacks = listOf("b"))
+        assertEquals("a", r.resolve(ModelRole.Main))
+        assertTrue(r.sameModel(ModelRole.Main, ModelRole.Main))
         assertEquals(setOf("a", "b"), r.referenced)
-        assertNull(RoleChoices().resolve(ModelRole.Light))
-        assertNull(r.with(ModelRole.Light, RoleChoice.Off))
+        assertNull(RoleChoices().resolve(ModelRole.Main))
         assertNull(r.with(ModelRole.Main, RoleChoice.SameAsMain))
-        assertEquals(RoleChoices(main = null, vision = RoleChoice.SameAsMain, light = RoleChoice.SameAsMain), r.keepOnly(emptySet()))
+        assertNull(r.with(ModelRole.Main, RoleChoice.Off))
+        assertEquals(RoleChoices(), r.keepOnly(emptySet()))
+        assertEquals(r, r.keepOnly(setOf("a", "b", "z")))
     }
 
     // ---------- 按模型指定的接口 ----------
@@ -1502,11 +1399,9 @@ class ProviderStoreTest {
             listOf(ListedModel("a", endpoint = chat), ListedModel("b", endpoint = messages), ListedModel("plain")),
         )
         s.use(ModelRole.Main, p.id, "b", none)
-        s.use(ModelRole.Light, p.id, "plain", none)
         store().modelFor(ModelRole.Main)
-        store().modelFor(ModelRole.Light)
-        assertEquals(listOf(messages, null), endpoints)
-        assertEquals(listOf("k", "k"), built.map { it.second })
+        assertEquals(listOf(messages), endpoints)
+        assertEquals(listOf("k"), built.map { it.second })
         // 重新列出、地址换了,下次建模型用新的
         val moved = messages.copy(baseUrl = "https://y.test/anthropic/v1")
         s.rememberModels(p.id, listOf(ListedModel("b", endpoint = moved)))
@@ -1535,10 +1430,10 @@ class ProviderStoreTest {
         val p = s.connect("Go", ProviderConfig.Kind.OpenAiCompat, "https://go.test/v1", "k", listOf(ListedModel("m1")), sessionHeader = "x-test-session")
         s.use(ModelRole.Main, p.id, "m1", none)
         val a = ModelSession.of("conv-a")
-        s.modelFor(ModelRole.Main, a); s.modelFor(ModelRole.Light, a); s.modelFor(ModelRole.Main, ModelSession.of("conv-b"))
+        s.modelFor(ModelRole.Main, a); s.modelFor(ModelRole.Main, ModelSession.of("conv-b"))
         val sent = setups.map { it.headers["x-test-session"] }
-        assertEquals(listOf(a.id, a.id, ModelSession.of("conv-b").id), sent)
-        assertTrue(sent[0] != sent[2])
+        assertEquals(listOf(a.id, ModelSession.of("conv-b").id), sent)
+        assertTrue(sent[0] != sent[1])
         assertTrue(setups.all { it.headers["User-Agent"] == "Mika/1.2.3" })
     }
 
@@ -1673,17 +1568,9 @@ class ProviderStoreTest {
         val s = ProviderStore(tmp.root, AesGcmKeyCipher { key }, usage = { src, u -> seen += src to u }) { cfg, _, _, _ -> FakeModel(cfg.capabilities) }
         val p = connected(s, name = "甲")
         s.use(ModelRole.Main, p.id, "m1", none)
-        s.choose(ModelRole.Vision, RoleChoice.SameAsMain)
-        s.use(ModelRole.Light, p.id, "m2", none)
         s.modelFor(ModelRole.Main)!!.complete("s", emptyList(), emptyList())
-        s.modelFor(ModelRole.Vision)!!.complete("s", emptyList(), emptyList())
-        s.modelFor(ModelRole.Light)!!.complete("s", emptyList(), emptyList())
         assertEquals(
-            listOf(
-                UsageSource(p.id, "甲", "m1", UsagePurpose.Main),
-                UsageSource(p.id, "甲", "m1", UsagePurpose.Vision),
-                UsageSource(p.id, "甲", "m2", UsagePurpose.Light),
-            ),
+            listOf(UsageSource(p.id, "甲", "m1", UsagePurpose.Main)),
             seen.map { it.first },
         )
         assertEquals(Usage(3, 2), seen.first().second)
@@ -1733,13 +1620,9 @@ class ProviderStoreTest {
             usage = { source, _ -> seen += source },
         ) { cfg, _, _, _ -> FakeModel(cfg.capabilities) }
         val limited = connected(s, name = "Limited")
-        val available = connected(s, name = "Available")
         s.use(ModelRole.Main, limited.id, "m1", none)
-        s.use(ModelRole.Light, available.id, "m1", none)
         assertTrue(s.setDailyTokenBudget(limited.id, 10_000))
-        assertTrue(s.setDailyTokenBudget(available.id, 10_000))
         used[limited.id] = 10_000
-        used[available.id] = 9_999
 
         try {
             s.modelFor(ModelRole.Main)!!.complete("s", emptyList(), emptyList())
@@ -1751,8 +1634,6 @@ class ProviderStoreTest {
             assertEquals(10_000L, e.used)
         }
         assertTrue("拒绝时不记一笔不存在的调用", seen.isEmpty())
-        s.modelFor(ModelRole.Light)!!.complete("s", emptyList(), emptyList())
-        assertEquals(listOf(available.id), seen.map { it.providerId })
     }
 
     /** 主动能力和服务商各有各的预算:用真的账本记账、也从它查当天用量。 */
@@ -1793,7 +1674,6 @@ class ProviderStoreTest {
         val s = budgeted(b)
         val p = connected(s)
         s.use(ModelRole.Main, p.id, "m1", none)
-        s.use(ModelRole.Light, p.id, "m2", none)
         assertTrue(s.setDailyTokenBudget(p.id, 10_000))
         b.proactiveLimit = 10_000
         // 另一家记的主动能力用量也算在同一份预算里
@@ -1815,7 +1695,7 @@ class ProviderStoreTest {
         // 第二天恢复
         b.clock += 24 * UsageLedger.HOUR_MS
         s.proactiveModel()!!.complete("s", emptyList(), emptyList())
-        assertEquals("轻量模型选了 m2 就用 m2", "m2", b.ledger.snapshot().rows.last { it.key.purpose == UsagePurpose.Proactive && it.key.providerId == p.id }.key.model)
+        assertEquals("m1", b.ledger.snapshot().rows.last { it.key.purpose == UsagePurpose.Proactive && it.key.providerId == p.id }.key.model)
     }
 
     /** 服务商不报用量时 Token 数不涨,靠请求次数的上限停下(默认 20 万 Token 时是 800 次);主模型的调用不受影响。 */
@@ -1945,12 +1825,6 @@ class ProviderStoreTest {
         assertEquals("用户任务照用选的档位", "high", setups.last().reasoningEffort)
         assertNull(setups.last().maxOutputTokens)
         assertEquals(TriageTargetOf(p.id, "P", "m1"), s.proactiveTarget())
-
-        // 轻量模型单独选了 m2(服务商没写档位):不猜,不发档位
-        s.use(ModelRole.Light, p.id, "m2", none)
-        s.proactiveModel()
-        assertNull(setups.last().reasoningEffort)
-        assertEquals(TriageTargetOf(p.id, "P", "m2"), s.proactiveTarget())
     }
 
     @Test fun proactiveCapIsSmallOnlyWhenThinkingIsOff() {
@@ -1992,13 +1866,7 @@ class ProviderStoreTest {
         s.use(ModelRole.Main, p.id, "m1", none)
         val main = s.proactiveTargeted(ProactiveCall.Triage)!!
         assertEquals(TriageTargetOf(p.id, "P", "m1"), main.target)
-        assertEquals(main.target.providerId to main.target.model, built.last().first.providerId to built.last().first.model)
-        s.use(ModelRole.Light, p.id, "m2", none)
-        val light = s.proactiveTargeted(ProactiveCall.Triage)!!
-        assertEquals(TriageTargetOf(p.id, "P", "m2"), light.target)
-        assertEquals("m2", built.last().first.model)
-        assertEquals(s.proactiveTarget(), light.target)
-    }
+        assertEquals(main.target.providerId to main.target.model, built.last().first.providerId to built.last().first.model)    }
 
     @Test fun geminiDeveloperApiKeyOnlyUsesValidGeminiProviderAndPrefersMain() {
         val s = store()

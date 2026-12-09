@@ -46,9 +46,9 @@ class OneShotModelFailoverTest {
     @Test fun `a 5xx on the main model is retried and then handed to the fallback`() = runTest {
         val s = store()
         val p = s.connect("P", ProviderConfig.Kind.OpenAiCompat, "https://p.test/v1", "k", listOf(ListedModel("main"), ListedModel("backup")))
-        val main = s.ensureConfig(p.id, "main", caps)!!
+        val main = s.ensureConfigId(p.id, "main", caps)!!
         assertTrue(s.choose(ModelRole.Main, RoleChoice.Model(main)))
-        val backup = s.ensureConfig(p.id, "backup", caps)!!
+        val backup = s.ensureConfigId(p.id, "backup", caps)!!
         assertTrue(s.setMainFallback(0, backup))
         failing += "main"
 
@@ -60,13 +60,13 @@ class OneShotModelFailoverTest {
 
     @Test fun `a model without fallbacks still retries a 5xx before giving up`() = runTest {
         val s = store()
-        val p = s.connect("P", ProviderConfig.Kind.OpenAiCompat, "https://p.test/v1", "k", listOf(ListedModel("light")))
-        val light = s.ensureConfig(p.id, "light", caps)!!
-        assertTrue(s.choose(ModelRole.Light, RoleChoice.Model(light)))
-        val model = s.modelFor(ModelRole.Light)!!
-        failing += "light"
+        val p = s.connect("P", ProviderConfig.Kind.OpenAiCompat, "https://p.test/v1", "k", listOf(ListedModel("solo")))
+        val solo = s.ensureConfigId(p.id, "solo", caps)!!
+        assertTrue(s.choose(ModelRole.Main, RoleChoice.Model(solo)))
+        val model = s.modelFor(ModelRole.Main)!!
+        failing += "solo"
         val first = runCatching { model.complete("", hi, emptyList()) }
         assertTrue(first.exceptionOrNull() is ModelError.Server)
-        assertTrue(calls.getValue("light") > 1)
+        assertTrue(calls.getValue("solo") > 1)
     }
 }

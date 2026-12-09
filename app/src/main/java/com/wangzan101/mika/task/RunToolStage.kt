@@ -22,7 +22,6 @@ import com.wangzan101.mika.core.cap.sandbox.FolderFileImporter
 import com.wangzan101.mika.core.cap.channel.explicitOwnerChannelRequest
 import com.wangzan101.mika.channel.AndroidChannelOwnerPort
 import com.wangzan101.mika.core.run.ChildAgentRunner
-import com.wangzan101.mika.core.screen.vision.VisionService
 import com.wangzan101.mika.record.RunStore
 import com.wangzan101.mika.settings.FeatureFlags
 import com.wangzan101.mika.media.BitmapImageOps
@@ -44,8 +43,6 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
     val approvalControl = a.approvalControl
     val side = a.side
     val model = m.model
-    val vision = m.vision
-    val visionFallbacks = m.visionFallbacks
     val appAccess = ph.appAccess
     val metrics = ph.metrics
     val pace = ph.pace
@@ -145,11 +142,7 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
             limits = { FeatureFlags.get(service).attachmentLimits() })
     } else null
     val tools = toolDispatcher(privatePhone, model.capabilities.vision, catalog, recordFrames = true,
-        vision = vision?.let {
-            VisionService(it, BitmapImageOps, fallbacks = visionFallbacks, onModelSwitch = { from, to, _ ->
-                sink.event(RunEvent.State(System.currentTimeMillis(), "vision_fallback", "${from.name} -> ${to.name}"))
-            })
-        },
+        gridOverlay = FeatureFlags.get(service).gridOverlay(),
         smsLogin = if (allowed.smsLogin && !conditionCheck && !runSpec.readOnly) {
             com.wangzan101.mika.cap.phone.sms.AndroidSmsLogin(service, phoneServices.smsLogin, appAccess,
                 accessedPhone, privatePhone) { phone?.screen }.also { smsLogin = it }

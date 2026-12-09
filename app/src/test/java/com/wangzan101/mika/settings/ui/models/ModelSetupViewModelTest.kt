@@ -28,6 +28,8 @@ import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.RoleChoice
 import com.wangzan101.mika.settings.apiKey
 import com.wangzan101.mika.settings.choose
+import com.wangzan101.mika.settings.ensureConfigId
+import com.wangzan101.mika.settings.setMainFallback
 import com.wangzan101.mika.settings.configFor
 import com.wangzan101.mika.settings.connect
 import com.wangzan101.mika.settings.markTyped
@@ -152,16 +154,14 @@ class ModelSetupViewModelTest {
         val id = "fishaudio/drama-3-int4"
         val provider = store.connect("Speech", ProviderConfig.Kind.OpenAiCompat, "https://tts.test/v1", null, listOf(ListedModel(id)))
         val vm = vm(store)
-        for (role in listOf(ModelRole.Vision, ModelRole.Light, ModelRole.Main)) {
-            vm.pick(role, provider.id, id)
-            runCurrent()
-            assertEquals(id, store.configFor(role)?.model)
-        }
+        vm.pick(ModelRole.Main, provider.id, id)
+        runCurrent()
+        assertEquals(id, store.configFor(ModelRole.Main)?.model)
         assertEquals("只有主模型试调用", listOf(id), built.map { it.first })
         assertEquals(setOf(id), store.provider(provider.id)?.verifiedModels)
     }
 
-    /** 主模型试调用没通过(不调用工具、找不到模型):原来的主模型不动,说原因;看图、轻量不试。 */
+    /** 主模型试调用没通过(不调用工具、找不到模型):原来的主模型不动,说原因。 */
     @Test fun failedMainProbeKeepsThePreviousMain() = runTest {
         val store = store()
         val p = store.connect("Relay", ProviderConfig.Kind.OpenAiCompat, "https://relay.test/v1", "k", listOf(ListedModel("a"), ListedModel("b")))
@@ -181,51 +181,9 @@ class ModelSetupViewModelTest {
         assertTrue((vm.state.value.manualPick[p.id] as ListState.Failed).message.contains("「b」"))
         assertTrue(store.provider(p.id)!!.verifiedModels.isEmpty())
         assertEquals(listOf("b", "b"), built.map { it.first })
-        vm.pick(ModelRole.Light, p.id, "b"); runCurrent()
-        assertEquals("b", store.configFor(ModelRole.Light)?.model)
-        assertEquals("轻量不试调用", 2, built.size)
     }
 
-    /** 手填的轻量模型先试调用:没通过(找不到、不调用工具)原来的轻量不动,也不记为手填;列表里选的不试。 */
-    @Test fun typedLightModelWithFailingProbeKeepsThePreviousLight() = runTest {
-        val store = store()
-        val p = store.connect("Relay", ProviderConfig.Kind.OpenAiCompat, "https://relay.test/v1", "k", listOf(ListedModel("a"), ListedModel("b")))
-        assertTrue(store.use(ModelRole.Light, p.id, "a", ProviderPresets.custom.capabilities))
-        val vm = vm(store)
-        reply = { throw ModelError.ModelNotFound("typo") }
-        var picked = 0
-        vm.pickManual(ModelRole.Light, p.id, " typo ") { picked++ }
-        assertEquals(ListState.Running, vm.state.value.manualPick[p.id])
-        runCurrent()
-        assertEquals(0, picked)
-        assertEquals("a", store.configFor(ModelRole.Light)?.model)
-        assertTrue((vm.state.value.manualPick[p.id] as ListState.Failed).message.contains("「typo」"))
-        reply = { ModelReply(listOf(Part.Text("hi")), StopReason.EndTurn, null) }
-        vm.pickManual(ModelRole.Light, p.id, "typo2"); runCurrent()
-        assertEquals(ListState.Failed(tr(com.wangzan101.mika.R.string.model_probe_no_tools_pick, "typo2")), vm.state.value.manualPick[p.id])
-        assertEquals("a", store.configFor(ModelRole.Light)?.model)
-        assertTrue(store.provider(p.id)!!.typedModels.isEmpty())
-        vm.pick(ModelRole.Light, p.id, "b"); runCurrent()
-        assertEquals("b", store.configFor(ModelRole.Light)?.model)
-        assertEquals("列表里选的轻量不试调用", listOf("typo", "typo2"), built.map { it.first })
-    }
 
-    /** 手填的看图模型只回话、不调用工具也算通过(看图不靠工具):用上,记为手填和核实过。 */
-    @Test fun typedVisionModelThatOnlyRepliesIsAccepted() = runTest {
-        val store = store()
-        val p = store.connect("Relay", ProviderConfig.Kind.OpenAiCompat, "https://relay.test/v1", "k", listOf(ListedModel("a")))
-        val vm = vm(store)
-        reply = { ModelReply(listOf(Part.Text("hi")), StopReason.EndTurn, null) }
-        var picked = 0
-        vm.pickManual(ModelRole.Vision, p.id, "vl-typed") { picked++ }
-        runCurrent()
-        assertEquals(1, picked)
-        assertNull(vm.state.value.manualPick[p.id])
-        assertEquals("vl-typed", store.configFor(ModelRole.Vision)?.model)
-        assertEquals(setOf("vl-typed"), store.provider(p.id)?.typedModels)
-        assertEquals(setOf("vl-typed"), store.provider(p.id)?.verifiedModels)
-        assertEquals(listOf("vl-typed"), built.map { it.first })
-    }
 
     /** 备援手填的先试调用一次,通了才设上;列表里选的备援不试。 */
     @Test fun typedFallbackProbesOnce() = runTest {
@@ -241,36 +199,16 @@ class ModelSetupViewModelTest {
         assertEquals(setOf("backup-typed"), store.provider(p.id)?.typedModels)
         assertEquals(listOf("backup-typed"), built.map { it.first })
         reply = { throw ModelError.ModelNotFound("nope") }
-        vm.pickFallbackManual(ModelRole.Light, 0, p.id, "nope"); runCurrent()
+        vm.pickFallbackManual(ModelRole.Main, 1, p.id, "nope"); runCurrent()
         assertTrue(vm.state.value.manualPick[p.id] is ListState.Failed)
-        assertTrue(store.roles.value.lightFallbacks.isEmpty())
-        vm.pickFallback(ModelRole.Light, 0, p.id, "b"); runCurrent()
-        assertEquals(1, store.roles.value.lightFallbacks.size)
+        assertEquals(1, store.roles.value.mainFallbacks.size)
+        vm.pickFallback(ModelRole.Main, 2, p.id, "b"); runCurrent()
+        assertEquals(2, store.roles.value.mainFallbacks.size)
         assertEquals("列表里选的备援不试调用", listOf("backup-typed", "nope"), built.map { it.first })
     }
 
-    /** 「用作」里手填的轻量模型先试调用,没通过原来的轻量不动;列表里的直接用,不发请求。 */
-    @Test fun typedLightViaUseAsIsProbedButListedLightIsNot() = runTest {
-        val store = store()
-        val p = store.connect("Relay", ProviderConfig.Kind.OpenAiCompat, "https://relay.test/v1", "k", listOf(ListedModel("a"), ListedModel("b")))
-        assertTrue(store.use(ModelRole.Light, p.id, "a", ProviderPresets.custom.capabilities))
-        val vm = vm(store)
-        reply = { throw ModelError.ModelNotFound("typo") }
-        var done = 0
-        vm.useFromProvider(ModelRole.Light, p.id, "typo") { done++ }
-        runCurrent()
-        assertEquals(0, done)
-        assertTrue(vm.state.value.manualPick[p.id] is ListState.Failed)
-        assertEquals("a", store.configFor(ModelRole.Light)?.model)
-        assertEquals(listOf("typo"), built.map { it.first })
-        vm.useFromProvider(ModelRole.Light, p.id, "b") { done++ }
-        runCurrent()
-        assertEquals(1, done)
-        assertEquals("b", store.configFor(ModelRole.Light)?.model)
-        assertEquals("列表里的不试调用", 1, built.size)
-    }
 
-    /** 跳过测试存下的那家:从列表里选主模型的备援也先试调用;没通过这一位不动。看图备援不试。 */
+    /** 跳过测试存下的那家:从列表里选主模型的备援也先试调用;没通过这一位不动。 */
     @Test fun mainFallbackFromAnUntestedProviderIsProbed() = runTest {
         val store = store()
         val listed = store.connect("Relay", ProviderConfig.Kind.OpenAiCompat, "https://relay.test/v1", "k", listOf(ListedModel("a"), ListedModel("b")))
@@ -290,8 +228,6 @@ class ModelSetupViewModelTest {
         reply = { ModelReply(listOf(Part.ToolCall("c1", "get_time", "{}")), StopReason.ToolUse, null) }
         vm.pickFallback(ModelRole.Main, 0, untested.id, "local-m"); runCurrent()
         assertEquals(listOf("local-m"), store.list().filter { it.id in store.roles.value.mainFallbacks }.map { it.model })
-        vm.pickFallback(ModelRole.Vision, 0, untested.id, "local-m"); runCurrent()
-        assertEquals("看图备援不试", 2, built.size)
     }
 
     /** 「用作 → 主模型」先试调用,没通过原来的主模型不动;通过才换。 */
@@ -430,8 +366,8 @@ class ModelSetupViewModelTest {
         assertEquals(models, saved.models)
     }
 
-    /** 目录里有、但 Mika 调不了的模型(只写了别的接口):设成看图/轻量前必须试调用,不通就不设。 */
-    @Test fun listedModelMikaCannotCallIsProbedBeforeBecomingVisionOrLight() = runTest {
+    /** 目录里有、但 Mika 调不了的模型(只写了别的接口):设成主模型前必须试调用,不通就不设。 */
+    @Test fun listedModelMikaCannotCallIsProbedBeforeBecomingMain() = runTest {
         val store = store()
         val p = store.connect(
             "Relay", ProviderConfig.Kind.OpenAiCompat, "https://relay.test/v1", "k",
@@ -440,11 +376,11 @@ class ModelSetupViewModelTest {
         val vm = vm(store)
         reply = { throw ModelError.ModelNotFound("no chat endpoint") }
         var done = 0
-        vm.useFromProvider(ModelRole.Vision, p.id, "vendor/opaque-image") { done++ }
+        vm.useFromProvider(ModelRole.Main, p.id, "vendor/opaque-image") { done++ }
         runCurrent()
         assertEquals("没通过不落", 0, done)
         assertTrue(vm.state.value.manualPick[p.id] is ListState.Failed)
-        assertNull(store.configFor(ModelRole.Vision))
+        assertNull(store.configFor(ModelRole.Main))
         assertEquals(listOf("vendor/opaque-image"), built.map { it.first })
     }
 
@@ -666,7 +602,8 @@ class ModelSetupViewModelTest {
         val vm = vm(store)
         runCurrent()
         assertEquals(listOf("gemini"), vm.state.value.unverified(vm.state.value.providers.single()))
-        store.use(ModelRole.Light, p.id, "backup", ProviderPresets.custom.capabilities)
+        val backupId = store.ensureConfigId(p.id, "backup", ProviderPresets.custom.capabilities)!!
+        assertTrue(store.setMainFallback(0, backupId))
         runCurrent()
         reply = { throw ModelError.ModelNotFound("gemini") }
         vm.retestModel(p.id, "gemini"); runCurrent()
@@ -684,7 +621,7 @@ class ModelSetupViewModelTest {
         listing[deepseekUrl] = deepseek
         vm.openForm(); vm.selectPreset("DeepSeek"); vm.setApiKey("sk"); vm.testAndSave(); runCurrent()
         val ds = vm.state.value.providers.first { it.name == "DeepSeek" }
-        vm.pick(ModelRole.Light, ds.id, "deepseek-coder"); runCurrent()
+        vm.pick(ModelRole.Main, ds.id, "deepseek-coder"); runCurrent()
         assertEquals(emptyList<String>(), vm.state.value.unverified(vm.state.value.providers.first { it.name == "DeepSeek" }))
     }
 
@@ -721,7 +658,7 @@ class ModelSetupViewModelTest {
         assertFalse(vm.state.value.showForm)
     }
 
-    @Test fun visionCanComeFromAnotherProvider() = runTest {
+    @Test fun mainCanComeFromAnotherProvider() = runTest {
         listing[deepseekUrl] = deepseek
         listing[qwenUrl] = ModelListResult.Ok(listOf(ListedModel("qwen-max"), ListedModel("qwen-plain", toolCalls = false)))
         val store = store()
@@ -732,25 +669,15 @@ class ModelSetupViewModelTest {
         val qwen = vm.state.value.providers.first { it.name == "通义千问" }
         // 选择页列出所有服务商的全部模型,不按能力过滤
         assertEquals(listOf(3, 2), vm.state.value.providers.map { vm.state.value.options(it).size })
-        vm.pick(ModelRole.Vision, qwen.id, "qwen-plain"); runCurrent()
-        val vision = store.configFor(ModelRole.Vision)!!
-        assertEquals("qwen-plain", vision.model)
-        assertEquals(qwen.id, vision.providerId)
-        assertTrue("选了看图就记看图", vision.capabilities.vision)
-        assertEquals("qk", store.apiKey(vision.id))
-        assertEquals("deepseek-chat", store.configFor(ModelRole.Main)?.model)
-        assertTrue(vm.state.value.picked(ModelRole.Vision, qwen.id, "qwen-plain"))
-        assertEquals(listOf(ModelRole.Vision), vm.state.value.rolesOf(qwen))
-        // 用主模型:看图这一路用主模型,不再有单独的看图配置
-        vm.choose(ModelRole.Vision, RoleChoice.SameAsMain); runCurrent()
-        assertEquals("deepseek-chat", store.configFor(ModelRole.Vision)?.model)
-        assertFalse(vm.state.value.picked(ModelRole.Vision, qwen.id, "qwen-plain"))
+        vm.pick(ModelRole.Main, qwen.id, "qwen-max"); runCurrent()
+        val main = store.configFor(ModelRole.Main)!!
+        assertEquals("qwen-max", main.model)
+        assertEquals(qwen.id, main.providerId)
+        assertEquals("qk", store.apiKey(main.id))
+        assertTrue(vm.state.value.picked(ModelRole.Main, qwen.id, "qwen-max"))
+        assertEquals(listOf(ModelRole.Main), vm.state.value.rolesOf(qwen))
+        // 换到另一家后,原来那家的主模型配置删掉
         assertEquals(1, store.list().size)
-        assertEquals(emptyList<ModelRole>(), vm.state.value.rolesOf(qwen))
-        // 不用
-        vm.choose(ModelRole.Vision, RoleChoice.Off); runCurrent()
-        assertNull(store.configFor(ModelRole.Vision))
-        assertEquals(RoleChoice.Off, vm.state.value.roles.vision)
     }
 
     @Test fun pickingMainMarksToolCallsAndSwitchesProvider() = runTest {
@@ -922,11 +849,11 @@ class ModelSetupViewModelTest {
         val p = store.connect("DeepSeek", ProviderConfig.Kind.OpenAiCompat, deepseekUrl, "sk", deepseek.models)
         val vm = vm(store)
         runCurrent()
-        vm.pick(ModelRole.Light, p.id, "deepseek-v9"); runCurrent()
+        vm.pickManual(ModelRole.Main, p.id, "deepseek-v9"); runCurrent()
         assertEquals(setOf("deepseek-v9"), store.provider(p.id)?.typedModels)
         assertEquals("存进文件", setOf("deepseek-v9"), store().provider(p.id)?.typedModels)
         store.rememberModels(p.id, deepseek.models)
-        vm.pick(ModelRole.Light, p.id, "deepseek-chat"); runCurrent()
+        vm.pickManual(ModelRole.Main, p.id, "deepseek-chat"); runCurrent()
         val options = vm.state.value.options(store.provider(p.id)!!)
         assertTrue(options.single { it.id == "deepseek-v9" }.typed)
         assertFalse(options.single { it.id == "deepseek-chat" }.typed)

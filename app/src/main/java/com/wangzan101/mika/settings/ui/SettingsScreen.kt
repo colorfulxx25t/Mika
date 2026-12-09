@@ -158,9 +158,8 @@ fun SettingsScreen(
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
-    val groups by store.groups.collectAsState()
-    // 开发者选项里的「看图定位已验证」跟着看图模型(看图用主模型时是主模型那条配置)
-    val visionConfig = remember(configs, roles) { store.configFor(ModelRole.Vision) }
+    // 开发者选项里的「看图定位已验证」跟着主模型
+    val mainConfig = remember(configs, roles) { store.configFor(ModelRole.Main) }
     var page by rememberSaveable { mutableStateOf(
         when {
             openPhoneOps -> SettingsPage.PhoneOps
@@ -218,6 +217,7 @@ fun SettingsScreen(
     var splashSkip by remember { mutableStateOf(flags.splashSkip()) }
     var parallelMax by remember { mutableIntStateOf(flags.parallelMax()) }
     var keepScreenOn by remember { mutableStateOf(flags.keepScreenOn()) }
+    var gridOverlay by remember { mutableStateOf(flags.gridOverlay()) }
     val pocketPrefs = remember { context.getSharedPreferences(com.wangzan101.mika.pocket.PocketGuardManager.PREFS, 0) }
     var pocketGuard by remember { mutableStateOf(pocketPrefs.getBoolean(com.wangzan101.mika.pocket.PocketGuardManager.ENABLED, false)) }
     var pocketCompletionLock by remember { mutableStateOf(pocketPrefs.getBoolean(com.wangzan101.mika.pocket.PocketGuardManager.LOCK_ON_COMPLETION, false)) }
@@ -333,8 +333,7 @@ fun SettingsScreen(
     when (currentPage) {
         SettingsPage.Home -> SettingsContent(
             status = status, androidRelease = androidRelease,
-            mainModel = roles.main?.let { id -> configs.firstOrNull { it.id == id } }?.let(ProviderConnection::displayName)
-                ?: roles.mainGroup?.let { id -> groups.firstOrNull { it.id == id }?.name },
+            mainModel = roles.main?.let { id -> configs.firstOrNull { it.id == id } }?.let(ProviderConnection::displayName),
             onBack = onBack, onProblem = onProblem, onOpenModels = onOpenModels,
             onOpenPhoneOps = { page = SettingsPage.PhoneOps },
             onOpenCalls = { page = SettingsPage.Calls },
@@ -425,6 +424,7 @@ fun SettingsScreen(
         SettingsPage.DuringWork -> DuringWorkScreen(
             keepScreenOn, onKeepScreenOn = { flags.setKeepScreenOn(it); keepScreenOn = it },
             muteTarget, onMuteTarget = { flags.setMuteTarget(it); muteTarget = it },
+            gridOverlay, onGridOverlay = { flags.setGridOverlay(it); gridOverlay = it },
             parallel, onParallelMax = { flags.setParallelMax(it); parallelMax = it }, onBack = back,
             autonomous = autonomous, onAutonomous = onAutonomous,
             animationsOff = animationsOff, onAnimationsOff = { flags.setAnimationsOffInTasks(it); animationsOff = it },
@@ -478,7 +478,7 @@ fun SettingsScreen(
         SettingsPage.Developer -> DeveloperOptionsScreen(
             speed, onSpeed = { flags.setSpeed(it); speed = it }, onBack = back,
             deviceFiles = deviceFiles, onDeviceFiles = { flags.setDeviceFiles(it); deviceFiles = it },
-            grounding = visionConfig?.let { GroundingSetting(it.model, it.capabilities.groundingVerified) },
+            grounding = mainConfig?.let { GroundingSetting(it.model, it.capabilities.groundingVerified) },
             onGrounding = { verified -> scope.launch { withContext(Dispatchers.IO) { store.setVisionGroundingVerified(verified) } } },
             onOpenRunStats = { page = SettingsPage.RunStats },
             onDeviceDirectories = { page = SettingsPage.DeviceDirectories },

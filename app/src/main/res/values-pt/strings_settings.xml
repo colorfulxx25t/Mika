@@ -326,4 +326,6 @@
     <string name="settings_search_empty">Nenhuma configuração encontrada</string>
     <string name="settings_splash_skip">Pular anúncios de abertura</string>
     <string name="settings_splash_skip_sub">Toca em \"Pular\" quando um app que você abre mostra um anúncio de abertura</string>
+    <string name="settings_grid_overlay">Sobrepor a grade 0–999 nas capturas de tela</string>
+    <string name="settings_grid_overlay_note">Desenha uma grade de coordenadas leve nas cópias das capturas enviadas ao modelo para que ele possa indicar posições; os originais salvos e os quadros da gravação permanecem limpos.</string>
 </resources>

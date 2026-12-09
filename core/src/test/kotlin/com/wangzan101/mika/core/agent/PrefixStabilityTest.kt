@@ -116,7 +116,7 @@ class PrefixStabilityTest {
     private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
 
     private class Setup(val vision: Boolean = false, val inline: Boolean = false, val fail: Set<Int> = emptySet(),
-                        val light: Boolean = false, val contextTokens: Int = 1_000_000,
+                        val contextTokens: Int = 1_000_000,
                         /** 上一轮用过的组:开局就展开。 */
                         val prior: List<String> = emptyList())
 
@@ -127,16 +127,14 @@ class PrefixStabilityTest {
         val port: ScreenPort = if (!s.vision) scripted else object : ScreenPort by scripted { override suspend fun screenshotPng() = byteArrayOf(1, 2, 3) }
         val sb = FakeSandbox().apply { next = { r -> CommandResult(0, false, false, 10, "输出${r.argv}" + "行".repeat(6000), 0, false) } }
         val main = Wire(s.fail)
-        val light = if (s.light) Wire() else null
         val mainModel = main.model(s.vision, s.contextTokens)
-        val lightModel = light?.model(false, s.contextTokens)
         runTest {
             AgentLoop(mainModel, toolDispatcher(port, sandbox = sb, workspace = { "w" }, inlineScreen = s.inline, visionEnabled = s.vision),
                 SystemPrompt.identity(), STEPS + 5, clock = { 0L }, zone = ZoneOffset.UTC,
-                flags = SpeedFlags(inlineScreen = s.inline, lightSteps = s.light), router = lightModel?.let { ModelRouter(mainModel, it) },
+                flags = SpeedFlags(inlineScreen = s.inline),
             ).run("把每一屏都看一遍", if (s.prior.isEmpty()) emptyList() else listOf(Turn("上一轮", "好", "succeeded", groups = s.prior))).also { assertTrue("$it", it is TaskState.Succeeded) }
         }
-        return listOfNotNull(main, light).map { it.bodies.toList() }
+        return listOf(main.bodies.toList())
     }
 
     /** 线上一次请求:区 0(系统提示词、工具)与逐条消息,各自是发出的原样字节;[tools] 是逐个工具的原样字节。 */
@@ -210,9 +208,14 @@ class PrefixStabilityTest {
         assertTrue("${r.share}", r.share > 0.95)
     }
 
+    // 截图窗口:一次请求至多带最近 3 张画面;窗口滑动时最旧的一张换成占位(唯一的改写),其余请求仍是只追加
     @Test fun withVisionImages() {
-        val r = check(run(Setup(vision = true)).single(), "vision")
-        assertTrue("${r.share}", r.share > 0.95)
+        val bodies = run(Setup(vision = true)).single()
+        bodies.forEach { b ->
+            val n = "\"type\":\"image_url\"".split(b.toString()).size - 1
+            assertTrue("一次请求带了 $n 张画面,超过截图窗口", n <= 3)
+        }
+        check(bodies, "vision", appendOnly = false)
     }
 
     @Test fun withInlineScreens() {
@@ -225,13 +228,6 @@ class PrefixStabilityTest {
         // 重试的那次和被拒的那次逐字相同
         assertEquals(33, bodies.size)
         check(bodies, "retry")
-    }
-
-    @Test fun lightModelRouting() {
-        val (main, light) = run(Setup(light = true))
-        assertTrue("轻量模型应当接过几步", light.isNotEmpty())
-        check(main, "main")
-        check(light, "light")
     }
 
     @Test fun compaction() {

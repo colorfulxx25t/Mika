@@ -45,14 +45,14 @@ import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 
 internal fun hasModelContextControl(ui: ModelSetupUi, role: ModelRole): Boolean =
-    (ui.roles[role] is RoleChoice.Model || ui.roles[role] is RoleChoice.Group) && ui.configFor(role) != null
+    ui.roles[role] is RoleChoice.Model && ui.configFor(role) != null
 
 @Composable
 internal fun ModelContextControl(ui: ModelSetupUi, role: ModelRole,
     onSave: (String, ModelContextSettings) -> Boolean, modifier: Modifier = Modifier,
 ) {
     // 具体模型和组都能设;组先给排在最前的成员,成员级设置在组编辑页
-    if (ui.roles[role] !is RoleChoice.Model && ui.roles[role] !is RoleChoice.Group) return
+    if (ui.roles[role] !is RoleChoice.Model) return
     val cfg = ui.configFor(role) ?: return
     val saved = ui.providerOf(cfg)?.contextSettings?.get(cfg.model) ?: ModelContextSettings()
     var open by rememberSaveable(cfg.id) { mutableStateOf(false) }

@@ -44,7 +44,6 @@ import com.wangzan101.mika.core.tool.ToolConfig
 import com.wangzan101.mika.core.tool.ToolDispatcher
 import com.wangzan101.mika.core.tool.ToolIndex
 import com.wangzan101.mika.core.screen.vision.ImageOps
-import com.wangzan101.mika.core.screen.vision.VisionService
 import com.wangzan101.mika.core.workspace.WorkspacePathCheck
 import com.wangzan101.mika.core.run.RunId
 import com.wangzan101.mika.core.run.RunSpec
@@ -70,8 +69,6 @@ fun toolDispatcher(
     skills: GuideCatalog? = null,
     /** 读屏时另截一张画面给运行记录(看不了图的模型也留画面)。 */
     recordFrames: Boolean = false,
-    /** 看图模型;为空(设置里没有能看图的模型)时不提供视觉类工具。 */
-    vision: VisionService? = null,
     /** 内置浏览器;为空时不提供任何网页工具,只有手机界面。 */
     web: WebPort? = null,
     /** 网页上传的工作区路径检查(规范化、符号链接解析由 app 侧做)。 */
@@ -120,7 +117,9 @@ fun toolDispatcher(
     /** 这个任务里沙箱命令累计最多跑多久(设置 › 干活时的档位);默认 [SANDBOX_BUDGET_MS]。 */
     sandboxBudgetMs: Long = SANDBOX_BUDGET_MS,
     /** 发给主模型的图统一编码用;为空时原样发。 */
-    imageOps: ImageOps? = vision?.ops,
+    imageOps: ImageOps? = null,
+    /** 发给模型的截图叠 0–999 坐标网格(只动副本);默认叠。 */
+    gridOverlay: Boolean = true,
     /** 开局约束允许的能力；旧调用方不传时仍得到今天的工具。 */
     runSpec: RunSpec = RunSpec(RunId("legacy"), "legacy", "legacy"),
     /** 这次任务接上的所有外部 MCP 端点(不分来源,调用方在一处拼好);每个成为一个能力,按 serverId 区分。 */
@@ -211,7 +210,7 @@ fun toolDispatcher(
             !runSpec.readOnly && runSpec.provenance.origin != com.wangzan101.mika.core.run.RunOrigin.Child &&
             (runSpec.capabilities == null || "sandbox" in runSpec.capabilities)
     }?.let { com.wangzan101.mika.core.cap.sandbox.WorkspaceScreenshots(it, workspace) }
-    val config = ToolConfig(visionEnabled, skills, recordFrames, vision, inlineScreen, adaptiveVision, memory, profile, utterances, conversationId,
+    val config = ToolConfig(visionEnabled, skills, recordFrames, inlineScreen, adaptiveVision, gridOverlay, memory, profile, utterances, conversationId,
         imageOps, scheduleTrigger, scheduleAdmin, runSpec, childHost, userScreens, personalSkills, selfConfig, runRecords, webSearch, self, selfOperate,
         screenshotStore?.let { store -> { path, png -> store.save(path, png) } }, taskMemory = taskMemory, notices = notices, skillFetch = skillFetch, webFetch = webFetch)
     val providers: List<CapabilityProvider> = listOf(
@@ -301,7 +300,7 @@ private val FORMER_PREFIX = mapOf(PHONE to "", WEB to "browser_")
 /** 屏幕工具第二次改名时动词部分的变化(以前 → 现在),手机、网页两套一样。 */
 private val SCREEN_VERBS_MOVED = mapOf(
     "dump_elements" to "list_elements", "locate_on_screen" to "find_visually",
-    "screen_description" to "describe", "check_screen" to "diagnose",
+    "check_screen" to "diagnose",
 )
 
 /** 除了前缀,其余部分也改过的(现在的名字 → 最早的名字;第二次改名的屏幕工具最早是几块屏共用的那个名字)。 */

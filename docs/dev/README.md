@@ -40,7 +40,6 @@
 | [anywhere.md](anywhere.md) | 只读 Web 控制台的手机端端点：对话与运行状态的契约、安全边界、已知限制与验证；网关侧见 [CONSOLE.md](../../companions/relay/CONSOLE.md)（英文） |
 | [assistant.md](assistant.md) | 默认数字助理：长按电源键叫出、系统交来的屏幕、和胶囊共用的发送与语音识别的影响 |
 | [capsule-controls.md](capsule-controls.md) | 悬浮胶囊：贴边半圆、快捷设置磁贴、全屏自动隐藏、扇形入口与对话页小画面缩放 |
-| [model-groups.md](model-groups.md) | 模型组：一个用途配多个模型，按策略选用、失败时换下一个 |
 | [doubao-asr.md](doubao-asr.md) | 豆包流式语音识别：凭据配置、实时识别路径与费用边界 |
 | [live-asr.md](live-asr.md) | 千问实时语音识别：自建识别服务怎么部署，以及接阿里云百炼 |
 | [wechat-images.md](wechat-images.md) | 微信本人私聊通道里收发图片 |

@@ -109,8 +109,6 @@ data class DiagnosticsSnapshot(
     data class Models(
         val providers: List<Provider>,
         val main: RoleModel?,
-        val vision: RoleModel?,
-        val light: RoleModel?,
         val chatGptSignedIn: Boolean,
         /** 这次运行以来最近一次用 ChatGPT 登录失败(说明已脱敏);没有为 null。 */
         val chatGptLastFailure: ChatGptSignInFailureRecord? = null,
@@ -192,8 +190,6 @@ object Diagnostics {
         line("providers", if (m.providers.isEmpty()) "none" else "${m.providers.size}")
         m.providers.forEach { p -> appendLine("- ${p.kind} ${host(p.baseUrl)}" + (p.listedModels?.let { " ($it models listed)" } ?: "")) }
         line("main", m.main?.let(::role) ?: "not set")
-        line("vision", m.vision?.let(::role) ?: "off")
-        line("light", m.light?.let(::role) ?: "off")
         line("ChatGPT sign-in", yes(m.chatGptSignedIn))
         m.chatGptLastFailure?.let { f ->
             line("ChatGPT last sign-in failure", "${ago(s.generatedAtMs - f.atMs)}: ${f.kind}" +

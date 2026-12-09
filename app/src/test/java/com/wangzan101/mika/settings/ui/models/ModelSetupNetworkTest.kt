@@ -167,21 +167,20 @@ class ModelSetupNetworkTest {
         assertTrue(requests[2].body.readUtf8().contains("\"model\":\"gpt-x\""))
     }
 
-    /** 手填的轻量模型对那一个模型发一次试调用;没通过,原来的轻量不动。 */
-    @Test fun typedLightModelIsProbedOnceAndRejectedOnFailure() {
+    /** 手填的模型对那一个模型发一次试调用;没通过,原来的主模型不动。 */
+    @Test fun typedModelIsProbedOnceAndRejectedOnFailure() {
         server.enqueue(modelList("gpt-x"))
         server.enqueue(rejected())
         val (store, vm) = setUp(ProviderConfig.Kind.OpenAiResponses)
         val other = store.connect("Other", ProviderConfig.Kind.OpenAiCompat, "https://other.test/v1", "k", emptyList())
         assertTrue(store.use(ModelRole.Main, other.id, "old-main", ProviderPresets.custom.capabilities))
-        assertTrue(store.use(ModelRole.Light, other.id, "old-light", ProviderPresets.custom.capabilities))
         vm.testAndWait()
         val saved = store.providers.value.first { it.id != other.id }
         runBlocking {
-            vm.pickManual(ModelRole.Light, saved.id, "gpt-typo")
+            vm.pickManual(ModelRole.Main, saved.id, "gpt-typo")
             withTimeout(15_000) { vm.state.first { it.manualPick[saved.id] is ListState.Failed } }
         }
-        assertEquals("old-light", store.configFor(ModelRole.Light)?.model)
+        assertEquals("old-main", store.configFor(ModelRole.Main)?.model)
         val requests = List(server.requestCount) { server.takeRequest() }
         assertEquals(listOf("GET /models", "POST /responses"), requests.map { "${it.method} ${it.path}" })
         assertTrue(requests.last().body.readUtf8().contains("\"model\":\"gpt-typo\""))

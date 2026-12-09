@@ -130,11 +130,10 @@ private fun ConversationTokens(usage: ConversationUsage) {
 private fun CurrentModelSection(store: ProviderStore, mainOverride: ModelChoice?) {
     val roles by store.roles.collectAsState()
     val configs by store.configs.collectAsState()
-    val groups by store.groups.collectAsState()
     val providers by store.providers.collectAsState()
     val revisions by store.providerKeyRevisions.collectAsState()
-    // 收集这四个流只为在全局选择、配置、组、服务商变化时重算;取值与解析覆盖走 store 同一刻的快照
-    val current = remember(roles, configs, groups, providers, mainOverride) { currentModelAllowance(store, mainOverride) }
+    // 收集这几个流只为在全局选择、配置、服务商变化时重算;取值与解析覆盖走 store 同一刻的快照
+    val current = remember(roles, configs, providers, mainOverride) { currentModelAllowance(store, mainOverride) }
         ?: return
     GroupLabel(stringResource(R.string.chat_current_model), Modifier.padding(top = 12.dp))
     Text(current.modelLabel, Modifier.padding(top = 2.dp), style = MikaType.BodyStrong, color = MikaTheme.colors.ink)

@@ -7,12 +7,11 @@ import com.wangzan101.mika.settings.ReasoningOptions
 import com.wangzan101.mika.settings.configFor
 import com.wangzan101.mika.settings.effectiveRoles
 import com.wangzan101.mika.settings.listedOf
-import com.wangzan101.mika.settings.groupUsable
 import com.wangzan101.mika.settings.usableMainChoice
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
-/** 对话页模型面板的一项；[choice] 只允许具体配置或模型组。 */
+/** 对话页模型面板的一项；[choice] 只允许具体配置。 */
 data class MainModelOption(
     val choice: ModelChoice,
     val title: String,
@@ -53,14 +52,10 @@ interface MainModelCatalog {
 /** 全局 ProviderStore 的只读目录；任何配置、组或角色变化都通知当前对话重算。 */
 class ProviderMainModelCatalog(private val store: ProviderStore) : MainModelCatalog {
     override val changes: Flow<Unit> =
-        combine(store.providers, store.configs, store.groups, store.roles) { _, _, _, _ -> }
+        combine(store.providers, store.configs, store.roles) { _, _, _ -> }
 
     override fun options(): List<MainModelOption> {
         val providerOrder = store.providers.value.withIndex().associate { (i, p) -> p.id to i }
-        val groups = store.groups.value
-            .filter { store.groupUsable(it, ModelRole.Main) }
-            .sortedBy { it.name }
-            .map { MainModelOption(ModelChoice.Group(it.id), it.name, group = true, memberCount = it.enabledMembers.size) }
         val models = store.configs.value
             .filter { cfg -> store.usableMainChoice(ModelChoice.Model(cfg.id)) != null }
             .sortedWith(compareBy(
@@ -69,21 +64,18 @@ class ProviderMainModelCatalog(private val store: ProviderStore) : MainModelCata
                 { it.model },
             ))
             .map { cfg -> MainModelOption(ModelChoice.Model(cfg.id), cfg.model, store.provider(cfg.providerId)?.name) }
-        return groups + models
+        return models
     }
 
     override fun usable(choice: ModelChoice?): ModelChoice? = store.usableMainChoice(choice)
 
     override fun label(choice: ModelChoice): String? = when (choice) {
         is ModelChoice.Model -> store.configs.value.firstOrNull { it.id == choice.configId }?.model
-        is ModelChoice.Group -> store.groups.value.firstOrNull { it.id == choice.groupId }?.name
+        is ModelChoice.Group -> null
     }
 
     override fun globalLabel(): String? {
         val roles = store.roles.value
-        roles.resolveGroup(ModelRole.Main)?.let { id ->
-            store.groups.value.firstOrNull { it.id == id }?.name?.let { return it }
-        }
         return roles.resolveConfig(ModelRole.Main)?.let { id -> store.configs.value.firstOrNull { it.id == id }?.model }
     }
 

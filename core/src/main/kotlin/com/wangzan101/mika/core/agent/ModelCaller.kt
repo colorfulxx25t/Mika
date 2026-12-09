@@ -30,16 +30,12 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * 一次模型调用:历史只追加,估算越过触发点才压缩一次([ContextCompressor],完整历史不动)、主模型一时的故障按 [retry] 重试、上下文超长时压得更狠再发一次,
- * lightSteps 打开时按 [router] 在大小模型之间分工(轻量模型出错不重试,这一步直接改问主模型)。每个任务开始时 [reset]。
- *
- * 主模型、轻量模型都可以是模型组([ModelPool]):一次调用按成员能力和策略选一个,失败按 [FailoverPolicy] 换下一个;
- * 每个成员各有一份压缩状态、用量锚点,换成员时用 [viewFor] 去掉别家模型的私有数据。
+ * 一次模型调用:历史只追加,估算越过触发点才压缩一次([ContextCompressor],完整历史不动)、主模型一时的故障按 [retry] 重试、上下文超长时压得更狠再发一次。
+ * 只有一个图文一体的主模型,失败按 [FailoverPolicy] 在备援链里换下一个。每个任务开始时 [reset]。
  */
 internal class ModelCaller(
     private val model: ChatModel,
     private val tools: ToolDispatcher,
-    private val router: ModelRouter?,
     private val flags: SpeedFlags,
     private val retry: RetryPolicy,
     private val emit: (RunEvent) -> Unit,
@@ -116,77 +112,16 @@ internal class ModelCaller(
     private fun requestTokens(messages: List<Message>, using: ChatModel, overhead: Int, scale: Double): Int =
         UsageMeter.of(messages, overhead, scale) { m -> anchors[m]?.takeIf { it.first === using }?.second }
 
-    /** 本任务里分工是否在起作用:开关打开、轻量模型能接手机步、没因不可恢复的错误停用。 */
-    private val routing: Boolean get() = flags.lightSteps && router?.active == true
+    /** 运行记录里的角色:只有一个主模型,永远是 main。 */
+    val recordRoles: Boolean get() = false
 
-    /** 开了分工就在运行记录里记每次调用的模型和角色(停用之后也记,便于对比)。 */
-    val recordRoles: Boolean get() = flags.lightSteps && router != null
+    fun roleOf(m: ChatModel) = ROLE_MAIN
 
-    fun roleOf(m: ChatModel) = if (router?.isLight(m) == true) ROLE_LIGHT else ROLE_MAIN
-
-    /** 这次调用用的成员属于哪个模型组;单模型为 null。子任务没有 router 时回退到主池。 */
+    /** 这次调用用的成员属于哪个模型组;单模型为 null。 */
     fun groupOf(m: ChatModel): String? {
-        router?.groupOf(m)?.let { return it }
         val mainPool = model.asPool()
         return if (mainPool === m || mainPool.owns(m)) mainPool.groupName else null
     }
-
-    /**
-     * 按 [router] 选模型。轻量模型出错、没调工具(不带调用的回复是最终回答,只由主模型给),或要放弃、确认、接管、追问、做不可逆的事,
-     * 它的回复不执行(作为 [ROLE_LIGHT_REJECTED] 记下用量),这一步改问主模型,改问前用 [restarted] 报新的起问时刻。
-     * 返回回复和实际用的模型。
-     */
-    suspend fun routed(
-        history: List<Message>, specs: List<ToolSpec>, track: StepTrack, step: Int, restarted: (Long) -> Unit,
-        onText: ((String) -> Unit)? = null,
-    ): Pair<ModelReply, ChatModel> {
-        val r = router?.takeIf { routing } ?: return askRouted(history, specs, step, onText = onText)
-        val picked = r.pick(track.context(step, history.any { m -> m.parts.any { it is Part.Image } }).copy(userSpoke = userSpokeSinceReply(history)))
-        if (!r.isLight(picked)) return askRouted(history, specs, step, onText = onText)
-        // 轻量模型的上下文可能更小:它报超长、它那次折叠多少,都不连累主模型(压缩状态按模型分开记)
-        val asked = now()
-        val light = try {
-            complete(history, specs, picked.asPool(), RetryPolicy.NONE, step, onText)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ModelError.TaskBudgetExceeded) {
-            // 整个运行共用一份预算；轻量失败后不能再改问主模型。
-            throw e
-        } catch (e: Exception) {
-            // Key、额度、模型名、请求本身不对,重试也没用:本任务余下的步都用主模型
-            if (e is ModelError.Auth || e is ModelError.IllegalHeader || e is ModelError.QuotaExceeded || e is ModelError.DailyBudgetExceeded || e is ModelError.ModelNotFound ||
-                e is ModelError.ModelNotAvailable || e is ModelError.ToolsUnsupported ||
-                e is ModelError.ChatGptLimitReached || e is ModelError.ChatGptNotEligible || e is ModelError.SignInExpired || e is ModelError.AccountPlanNotAllowed ||
-                e is ModelError.GroupUnavailable || e is ModelError.GroupExhausted ||
-                (e is ModelError.Server && e.status in 400..499)) r.disable()
-            null
-        }
-        val first = light?.first?.parts?.firstActionCall()
-        if (light != null && first != null && !needsMain(first)) return light
-        r.noteTrouble()
-        val reply = light?.first
-        val used = light?.second
-        val text = reply?.parts?.filterIsInstance<Part.Text>()?.joinToString("") { it.text }?.trim().orEmpty()
-        emit(RunEvent.ModelReply(
-            now(), step, RunEvent.clip(Redactor.text(text)), first?.name, first?.let { Redactor.args(tools.verb(it.name), it.argsJson, secretField = true) },
-            reply?.usage?.inputTokens, reply?.usage?.outputTokens, reply?.usage?.cachedInputTokens, now() - asked,
-            used?.name ?: picked.name, ROLE_LIGHT_REJECTED, group = r.groupOf(picked),
-        ))
-        emit(RunEvent.State(now(), "light_to_main", first?.name ?: if (light == null) "light_error" else "no_tool"))
-        onText?.invoke("")
-        restarted(now())
-        return askRouted(history, specs, step, onText = onText)
-    }
-
-    /** 最后一条模型回复之后有用户自己的话(插话,见 [Author.User]);开局那句在第一条回复之前,不算。 */
-    private fun userSpokeSinceReply(history: List<Message>): Boolean {
-        val last = history.indexOfLast { it.role == Role.Assistant }
-        return last >= 0 && (last + 1 until history.size).any { history[it].author == Author.User }
-    }
-
-    private fun needsMain(call: Part.ToolCall): Boolean =
-        ModelRouter.mainOnly(call.name, tools.verb(call.name)) ||
-            (!autonomous && ConfirmDecision.mayBeIrreversible(tools, call.name, parseArgs(call.argsJson)))
 
     /**
      * 问 [using](默认主模型):发出的是给它看的那份历史([viewFor])压缩后的副本。
@@ -325,7 +260,9 @@ internal class ModelCaller(
         while (true) {
             val current = ContextRecovery.ensure(history, compressor.current(history, contextTokens))
             val currentTokens = requestTokens(current, using, overhead, compressor.scale)
-            val raw = compressor.compress(history, contextTokens, currentTokens, compaction.aggressive, overhead, using.capabilities.maxImages)
+            // 截图窗口:发给模型的最近画面最多 [MAX_SCREEN_IMAGES] 张(取服务商图片上限的较小者),更早的换占位
+            val raw = compressor.compress(history, contextTokens, currentTokens, compaction.aggressive, overhead,
+                minOf(using.capabilities.maxImages, MAX_SCREEN_IMAGES))
             if (raw.rewritten) anchors.clear()
             val restored = ContextRecovery.ensure(history, raw.messages)
             val sent = if (restored === raw.messages) raw else raw.copy(messages = restored, estimate = TokenEstimate.of(restored))
@@ -403,11 +340,12 @@ internal class ModelCaller(
     }
 
     companion object {
+        /** 单次请求里保留的最近截图上限;更早的画面由 [HistoryPruner] 换成占位文字。 */
+        const val MAX_SCREEN_IMAGES = 3
+
         /** [RunEvent.ModelReply.role] 的取值;分工没起作用时为 null。 */
         const val ROLE_MAIN = "main"
         const val ROLE_LIGHT = "light"
-        /** 轻量模型的回复没执行,这一步改问了主模型;仍是一次模型调用,用量照记。 */
-        const val ROLE_LIGHT_REJECTED = "light_rejected"
     }
 }
 

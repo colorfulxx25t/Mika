@@ -77,7 +77,7 @@ class ConfirmDecision(
         val checked = aim.args
         if (ownApp(tool, args, aim.aimed)) return Decision.OwnApp
         tools.approvalRisk(tool, checked)?.let { declared ->
-            return approve(tool, checked, origin, null, declared, null, null, null) ?: Decision.Clear
+            return approve(tool, checked, origin, null, declared, null, null) ?: Decision.Clear
         }
         if (confirmations == null && !policy.judgeWithoutGate) return Decision.Clear
         val verb = tools.verb(tool)
@@ -87,12 +87,10 @@ class ConfirmDecision(
         val snap = aim.aimed
         val fresh = aim.now()
         if (ownApp(tool, args, fresh)) return Decision.OwnApp
-        // 复看确认过的所见文字(@vN 才有):读屏里没有文字时(自绘界面)付款的同意按它核对象
-        val seen = aim.seen
         val hit = IrreversibleDetector.classify(target, checked, snap, fresh)
         val risk = risks.assess(verb, hit) { fresh ?: snap }
         outwardSite = outward(hit, fresh ?: snap)
-        approve(tool, checked, origin, hit, risk, fresh ?: snap, typing, seen)?.let { return it }
+        approve(tool, checked, origin, hit, risk, fresh ?: snap, typing)?.let { return it }
         if (hit != null || !IrreversibleDetector.unresolved(target, checked, snap, fresh)) return Decision.Clear
         return if (policy.refuseUnresolved) Decision.Unresolved else Decision.Traced(unresolvedDetail(args, aim.readAgeMs, fresh != null))
     }
@@ -112,7 +110,7 @@ class ConfirmDecision(
     /** 按来源判;要花钱时核对用户的一次性同意。放行为 null。 */
     private fun approve(
         tool: String, checked: JsonObject, origin: Origin, hit: Irreversible?, risk: Risk, screen: ScreenSnapshot?,
-        typing: String?, seen: String?,
+        typing: String?,
     ): Decision? {
         val policy = origin.policy
         // 没命中不可逆判定的(工具自己声明的风险):有申报按申报记,否则按动作落在的元素记成「其他」
@@ -131,7 +129,7 @@ class ConfirmDecision(
         val gate = confirmations?.takeIf { policy.usesGrant } ?: return required.also { audit("required") }
         // 用户这次任务里选过「同类都允许」的那类(只有 Risk.taskWide 的才可能有):不再问
         if (risk.taskWide && risk.ask?.let(gate::allowsForTask) == true) return null.also { audit("allowed") }
-        val permit = risk.ask?.let { gate.permitsExactly(it, origin.step) } ?: gate.permits(asked, screen, origin.step, typing, listOfNotNull(seen))
+        val permit = risk.ask?.let { gate.permitsExactly(it, origin.step) } ?: gate.permits(asked, screen, origin.step, typing, emptyList())
         return when (val p = permit) {
             Permit.Allowed -> null.also { audit("allowed") }
             Permit.NoGrant -> required.also { audit("required") }
@@ -165,7 +163,7 @@ class ConfirmDecision(
             val aim = tools.interfaces.actionTarget(tools.declared(tool), args)
             val checked = aim.args
             val snap = aim.aimed
-            return aim.bySight || IrreversibleDetector.classify(target, checked, snap) != null ||
+            return IrreversibleDetector.classify(target, checked, snap) != null ||
                 IrreversibleDetector.unresolved(target, checked, snap)
         }
     }

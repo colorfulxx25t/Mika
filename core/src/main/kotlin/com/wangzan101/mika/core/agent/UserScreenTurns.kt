@@ -17,7 +17,7 @@ internal class UserScreenTurns(
     private val source: UserScreenSource?,
     private val zone: ZoneId,
     private val seesImages: Boolean,
-    /** 能问看图模型(有 view_user_screen 又有看图模型、主模型看不到图)时详情里说一声。 */
+    /** 保留给旧提示的开关;瘦身版没有独立看图模型,恒为 false。 */
     private val canAskVision: Boolean,
     private val image: (ByteArray) -> Part.Image,
     /** 这一句里给全的一屏(记进证据账本)。 */

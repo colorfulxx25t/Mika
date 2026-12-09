@@ -47,6 +47,8 @@
     <string name="settings_live_task_updates">实时任务通知</string>
     <string name="settings_live_task_updates_detail">在系统设置中选择是否在状态栏显示进行中的任务</string>
     <string name="settings_keep_on">屏幕保持常亮</string>
+    <string name="settings_grid_overlay">截图叠加 0–999 坐标网格</string>
+    <string name="settings_grid_overlay_note">给发给模型的截图副本叠一层淡色坐标网格,方便模型说位置;保存的原图和录像帧不受影响。</string>
     <string name="settings_mute">被操作的 App 静音</string>
     <string name="settings_animations_off">干活时关掉系统动画</string>
     <string name="settings_animations_off_summary">切换页面快一些，但任务进行时整台手机都没有动画，包括你正在用的 App；任务结束后还原你原来的设置</string>

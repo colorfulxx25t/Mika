@@ -32,19 +32,16 @@ class ReasoningSettingsTest {
     @Test fun sameModelCanHaveDifferentEffortPerRoleAndSurvivesReload() {
         val s = store()
         val p = connected(s)
-        ModelRole.entries.forEach { assertTrue(s.use(it, p.id, "m", caps)) }
+        assertTrue(s.use(ModelRole.Main, p.id, "m", caps))
         assertEquals(1, s.list().size)
         assertTrue(s.setReasoningEffort(ModelRole.Main, "high"))
-        assertTrue(s.setReasoningEffort(ModelRole.Vision, "medium"))
-        assertTrue(s.setReasoningEffort(ModelRole.Light, "low"))
         val reloaded = store()
-        ModelRole.entries.forEach { reloaded.modelFor(it) }
-        assertEquals(listOf("high", "medium", "low"), setups.map { it.reasoningEffort })
+        reloaded.modelFor(ModelRole.Main)
+        assertEquals(listOf("high"), setups.map { it.reasoningEffort })
         assertEquals(listOf("low", "medium", "high"), reloaded.provider(p.id)!!.models!!.first().reasoningEfforts)
         assertEquals(emptyList<String>(), reloaded.provider(p.id)!!.models!![1].reasoningEfforts)
-        assertTrue(reloaded.setReasoningEffort(ModelRole.Light, null))
-        assertNull(store().roles.value.reasoningEffort(ModelRole.Light))
-        assertEquals("high", store().roles.value.reasoningEffort(ModelRole.Main))
+        assertTrue(reloaded.setReasoningEffort(ModelRole.Main, null))
+        assertNull(store().roles.value.reasoningEffort(ModelRole.Main))
     }
 
     @Test fun conversationEffortReplacesTheGlobalMainEffortOnlyWhenGiven() {
@@ -62,23 +59,6 @@ class ReasoningSettingsTest {
         assertEquals("high", s.roles.value.reasoningEffort(ModelRole.Main))
     }
 
-    @Test fun followingMainInheritsEffortAndChangingModelClearsOnlyItsOwnChoice() {
-        val s = store()
-        val p = connected(s)
-        s.use(ModelRole.Main, p.id, "m", caps)
-        s.setReasoningEffort(ModelRole.Main, "high")
-        assertFalse(s.setReasoningEffort(ModelRole.Light, "low"))
-        s.modelFor(ModelRole.Light)
-        assertEquals("high", setups.last().reasoningEffort)
-        s.use(ModelRole.Light, p.id, "m", caps)
-        s.setReasoningEffort(ModelRole.Light, "low")
-        s.use(ModelRole.Main, p.id, "other", caps)
-        assertNull(s.roles.value.reasoningEffort(ModelRole.Main))
-        assertEquals("low", s.roles.value.reasoningEffort(ModelRole.Light))
-        s.choose(ModelRole.Light, RoleChoice.SameAsMain)
-        assertNull(s.roles.value.reasoningEffort(ModelRole.Light))
-        assertFalse(s.roles.value.reasoningEfforts.containsKey(ModelRole.Light))
-    }
 
     @Test fun unsupportedLevelsAreRejectedAndOldSettingsKeepServerDefault() {
         val s = store()

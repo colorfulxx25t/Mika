@@ -6,7 +6,7 @@ data class Capabilities(
     val contextTokens: Int,
     val reasoning: Boolean,
     /**
-     * 看图定位(在截图上框出元素)的准度已经过验证。没验证的模型框出来的点,find_visually 要另有佐证才交出去。
+     * 看图定位(在截图上框出元素)的准度已经过验证。没验证的模型框出来的点要有截图佐证才交出去。
      */
     val groundingVerified: Boolean = false,
     /** 服务端怎样复用相同的提示词开头(省钱、提速);由适配器按它决定请求里带不带缓存标记。 */
@@ -36,4 +36,5 @@ enum class PromptCaching(val wire: String) {
     }
 }
 
-enum class ModelRole { Main, Vision, Light }
+/** 只剩一个用途:主模型(图文一体)。旧的看图/轻量用途已在单模型架构里移除。 */
+enum class ModelRole { Main }

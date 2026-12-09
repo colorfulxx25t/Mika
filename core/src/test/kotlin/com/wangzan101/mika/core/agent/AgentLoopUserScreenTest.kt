@@ -40,7 +40,7 @@ class AgentLoopUserScreenTest {
         events: MutableList<RunEvent> = mutableListOf()): AgentLoop {
         val spec = RunSpec(RunId("r"), goal, "c", prior)
         val tools = toolDispatcher(FakeScreen(), visionEnabled = vision, runSpec = spec, userScreens = source)
-        return AgentLoop(model, tools, "B", zone = ZoneOffset.UTC, userScreens = source, intentJudge = judge,
+        return AgentLoop(model, tools, "B", zone = ZoneOffset.UTC, userScreens = source, 
             sink = object : RunSink { override fun event(e: RunEvent) { events += e } })
     }
 

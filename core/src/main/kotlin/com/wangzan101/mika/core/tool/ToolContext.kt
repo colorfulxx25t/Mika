@@ -7,7 +7,6 @@ import com.wangzan101.mika.core.learn.memory.MemoryStore
 import com.wangzan101.mika.core.learn.memory.ProfileStore
 import com.wangzan101.mika.core.learn.memory.UserUtterances
 import com.wangzan101.mika.core.screen.vision.ImageOps
-import com.wangzan101.mika.core.screen.vision.VisionService
 import com.wangzan101.mika.core.screen.visual.Shots
 import com.wangzan101.mika.core.capability.CapabilityKey
 import com.wangzan101.mika.core.learn.knowledge.BundledScripts
@@ -22,10 +21,11 @@ internal class ToolConfig(
     val visionEnabled: Boolean,
     val skills: GuideCatalog?,
     val recordFrames: Boolean,
-    val vision: VisionService?,
     val inlineScreen: Boolean,
     /** 元素优先:可读页面不把截图送给主模型,读不到时自动补图。 */
     val adaptiveVision: Boolean,
+    /** 发给模型的截图叠加 0–999 坐标网格(只画在送模型的那份副本上,原图不动)。 */
+    val gridOverlay: Boolean = true,
     val memory: MemoryStore?,
     val profile: ProfileStore?,
     val utterances: UserUtterances?,

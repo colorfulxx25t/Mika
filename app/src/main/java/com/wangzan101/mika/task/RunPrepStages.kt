@@ -40,15 +40,6 @@ internal suspend fun TaskRun.assembleModels(snapshot: TaskModelSnapshot): RunMod
     val model = snapshot.main ?: return null
     // 用户在浏览器页上对着一页问的:那一页借给这个任务当当前网页标签(见 PageLoans);开跑时页面还开着才借得到
     val pageLoan = if (provenance.origin == RunOrigin.Ui) withContext(Dispatchers.Main) { UserBrowser.existing()?.claim(conversationId, key) } else null
-    val light = snapshot.light
-    val decision = env.decisionModel(service)
-    // 同一模型分成两个实例并不会更便宜或更快;禁止它给批量/收尾工具反而只会增加改派和逐步操作。
-    // 这只跳过逐步分工,轻量角色仍可用于意图判断、标题和收尾等辅助调用。
-    val routedLight = light?.takeIf { snapshot.routeLightSeparately }
-    val vision = snapshot.vision
-    val visionFallbacks = snapshot.visionFallbacks
-    val lightFallbacks = snapshot.lightFallbacks
-
     val (knowledge, skills) = withContext(Dispatchers.IO) {
         // 不是主人在说话:只用随 App 带的知识,主人自己写的、学到的笔记不给
         if (guest) return@withContext KnowledgeStore(KnowledgeStore.loadBundled()) to GuideCatalog.loadBundled()
@@ -58,8 +49,7 @@ internal suspend fun TaskRun.assembleModels(snapshot: TaskModelSnapshot): RunMod
         val learnedNotes = legacyNames().let { legacy -> memoryRuntime.appKnowledge().notes().mapValues { it.value.copy(text = legacy.rewrite(it.value.text)) } }
         KnowledgeStore(KnowledgeStore.loadBundled(), userNotes, learnedNotes) to GuideCatalog.loadBundled()
     }
-    return RunModels(model, pageLoan, light, decision, routedLight, vision, visionFallbacks, lightFallbacks,
-        snapshot.mainFallbacks, snapshot.mainProviderIds, knowledge, skills)
+    return RunModels(model, pageLoan, snapshot.mainFallbacks, snapshot.mainProviderIds, knowledge, skills)
 }
 
 internal suspend fun TaskRun.assembleRecord(a: RunAssembly): RunRecord {

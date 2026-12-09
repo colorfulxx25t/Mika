@@ -8,7 +8,6 @@ import com.wangzan101.mika.core.model.Message
 import com.wangzan101.mika.core.model.Part
 import com.wangzan101.mika.core.model.Role
 import com.wangzan101.mika.core.screen.vision.JvmTestImageOps
-import com.wangzan101.mika.core.screen.vision.VisionService
 import com.wangzan101.mika.core.screen.vision.says
 import com.wangzan101.mika.core.screen.uistate.ActionResult
 import com.wangzan101.mika.core.screen.uistate.ScreenPort
@@ -215,7 +214,7 @@ class ToolDispatcherDiffTest {
 
     @Test fun evidenceSkipsRepeatedReads() = runTest {
         val s = ListScreen(ten)
-        val d = toolDispatcher(s, vision = VisionService(says(), JvmTestImageOps), inlineScreen = true)
+        val d = toolDispatcher(s, visionEnabled = true, inlineScreen = true)
         d.execute(call("phone_observe"))
         repeat(5) { d.execute(call("phone_back")) }
         val reads = d.evidence().read(ObsKind.Read, ObsKind.Reply)

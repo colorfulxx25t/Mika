@@ -52,14 +52,8 @@ step check
 out of steps
 ### closeout_source
 task completion
-### replay_source
-earlier way of doing this
 ### approved_step_first
 Do the approved step on its own first: the user approved one action. Do exactly that action as a single tool call (not inside do_steps or web_script), then continue.
-### replay_screen_header
-Current screen (read result; its refs can be used directly):
-### replay_no_screen
-The current screen could not be read: observe first, then continue.
 ### confirmation_declined
 The user did not approve. Do not try this action again; report where things stand, then end.
 ### confirmation_approved

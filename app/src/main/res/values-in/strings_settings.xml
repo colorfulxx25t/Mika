@@ -308,4 +308,6 @@
     <string name="settings_search_empty">Tidak ada pengaturan yang cocok</string>
     <string name="settings_splash_skip">Lewati iklan pembuka</string>
     <string name="settings_splash_skip_sub">Ketuk \"Lewati\" saat aplikasi yang Anda buka menampilkan iklan pembuka</string>
+    <string name="settings_grid_overlay">Tampilkan grid koordinat 0–999 pada tangkapan layar</string>
+    <string name="settings_grid_overlay_note">Menggambar grid koordinat tipis pada salinan tangkapan layar yang dikirim ke model agar model dapat menyebut posisi; berkas asli yang disimpan dan frame rekaman tetap bersih.</string>
 </resources>

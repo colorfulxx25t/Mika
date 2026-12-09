@@ -16,11 +16,7 @@ enum class UsagePurpose(val key: String) {
     Main("main"), Vision("vision"), Light("light"), Other("other"), Proactive("proactive");
 
     companion object {
-        fun of(role: ModelRole): UsagePurpose = when (role) {
-            ModelRole.Main -> Main
-            ModelRole.Vision -> Vision
-            ModelRole.Light -> Light
-        }
+        fun of(role: ModelRole): UsagePurpose = UsagePurpose.Main
 
         fun of(key: String): UsagePurpose = entries.firstOrNull { it.key == key } ?: Other
     }

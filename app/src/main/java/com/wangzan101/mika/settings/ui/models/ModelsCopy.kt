@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.wangzan101.mika.core.model.chatgpt.SignInFailure
-import com.wangzan101.mika.core.model.GroupStrategy
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.ListFailure
 import com.wangzan101.mika.core.model.ModelListResult
@@ -107,24 +106,6 @@ object ModelsCopy {
     fun editGroup(name: String): String = tr(R.string.models_group_edit, name)
     fun groupPriority(n: Int): String = tr(R.string.models_group_priority, n)
 
-    fun groupRoles(roles: RoleChoices, groupId: String): String {
-        val used = ModelRole.entries.filter { roles.resolveGroup(it) == groupId }.map { roleLabel(it) }
-        return if (used.isEmpty()) "" else tr(R.string.models_group_used_by, used.joinToString(tr(R.string.list_sep)))
-    }
-
-    fun strategyTitle(s: GroupStrategy): String = tr(when (s) {
-        GroupStrategy.Failover -> R.string.models_group_strategy_failover
-        GroupStrategy.Weighted -> R.string.models_group_strategy_weighted
-        GroupStrategy.LeastLatency -> R.string.models_group_strategy_latency
-        GroupStrategy.CostFirst -> R.string.models_group_strategy_cost
-    })
-
-    fun strategyNote(s: GroupStrategy): String = tr(when (s) {
-        GroupStrategy.Failover -> R.string.models_group_strategy_failover_note
-        GroupStrategy.Weighted -> R.string.models_group_strategy_weighted_note
-        GroupStrategy.LeastLatency -> R.string.models_group_strategy_latency_note
-        GroupStrategy.CostFirst -> R.string.models_group_strategy_cost_note
-    })
 
     /** 「能看图」开关下的说明:用户说过的、用作看图的、列表写明的、没写未确认的。 */
     fun seesNote(o: ModelOption, usedForVision: Boolean): String = tr(when {
@@ -305,15 +286,11 @@ object ModelsCopy {
 
     fun roleName(role: ModelRole) = when (role) {
         ModelRole.Main -> tr(R.string.role_main)
-        ModelRole.Vision -> tr(R.string.role_vision)
-        ModelRole.Light -> tr(R.string.role_light)
     }
 
     /** 这个用途做什么。 */
     fun roleWhat(role: ModelRole) = when (role) {
         ModelRole.Main -> tr(R.string.role_main_what)
-        ModelRole.Vision -> tr(R.string.role_vision_what)
-        ModelRole.Light -> tr(R.string.role_light_what)
     }
 
     fun roleLabel(role: ModelRole) = roleName(role)
@@ -321,8 +298,6 @@ object ModelsCopy {
     /** 选择页顶上的说明。 */
     fun roleHint(role: ModelRole) = when (role) {
         ModelRole.Main -> tr(R.string.role_main_hint)
-        ModelRole.Vision -> tr(R.string.role_vision_hint)
-        ModelRole.Light -> tr(R.string.role_light_hint)
     }
 
     /** 第四个用途「语音转文字」不在 [ModelRole] 里(它不是对话模型),卡片的名字、图标、右边两行在这里。 */
@@ -375,8 +350,6 @@ object ModelsCopy {
 
     fun roleIcon(role: ModelRole): ImageVector = when (role) {
         ModelRole.Main -> MikaIcons.Spark
-        ModelRole.Vision -> MikaIcons.Eye
-        ModelRole.Light -> MikaIcons.Leaf
     }
 
     /** 用途卡上写什么:选了模型写模型名和服务商;「用主模型」写主模型是谁;「不用」写只靠文字读屏。 */
@@ -389,19 +362,13 @@ object ModelsCopy {
             RoleChoice.Off -> RoleLine(OFF, OFF_NOTE)
             is RoleChoice.Model -> ui.configs.firstOrNull { it.id == choice.configId }?.let(::modelLine)
                 ?: RoleLine(UNSET, MAIN_PICK, unset = true)
-            is RoleChoice.Group -> ui.groups.firstOrNull { it.id == choice.groupId }?.let { g ->
-                RoleLine(g.name, ModelsCopy.groupCount(g.enabledMembers.size), isModel = false)
-            } ?: RoleLine(UNSET, MAIN_PICK, unset = true)
+            is RoleChoice.Group -> RoleLine(UNSET, MAIN_PICK, unset = true)
         }
     }
 
     fun choiceTitle(choice: RoleChoice) = if (choice == RoleChoice.Off) OFF else SAME_AS_MAIN
 
-    fun choiceNote(role: ModelRole, choice: RoleChoice) = when {
-        choice == RoleChoice.Off -> OFF_NOTE
-        role == ModelRole.Vision -> VISION_SAME_NOTE
-        else -> LIGHT_SAME_NOTE
-    }
+    fun choiceNote(role: ModelRole, choice: RoleChoice) = if (choice == RoleChoice.Off) OFF_NOTE else LIGHT_SAME_NOTE
 
     fun roleNames(roles: List<ModelRole>) = roles.joinToString(tr(R.string.list_sep)) { roleName(it) }
 

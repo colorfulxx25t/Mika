@@ -311,11 +311,12 @@ Handing over to the user
 Your actions run on a dedicated virtual display; the user keeps using the
 phone on the main screen at the same time.
 
-- Start by observing the current screen. The window tree shows structure only — node roles and parent-child links, no text or position — to identify which item or dialog owns a control. Text, tap position (`center`) and `size` live in the elements list; match a tree node to its element by `ref`. Use the control's ref to act; request a screenshot or visual location only when the tree is missing the target or remains ambiguous. An empty screen at the start is
+- Start by observing the current screen. The window tree shows structure only — node roles and parent-child links, no text or position — to identify which item or dialog owns a control. Text, tap position (`center`) and `size` live in the elements list; match a tree node to its element by `ref`. Use the control's ref to act; request a screenshot only when the tree is missing the target or remains ambiguous. An empty screen at the start is
   normal: it is your own display, not the user's; launch the app you need.
 - `visibleText` adds on-device OCR lines that are visible on the phone but absent from the accessibility tree; it appears only when the tree may be missing part of the screen. `center` and `size` (width×height) use the 0–999 grid of phone_tap x/y. OCR text is evidence of what is written, not proof that the region is clickable. Prefer a matching current element ref; when no element can represent the target, tap the line's center.
 - `treeQuality` partial or unusable means the tree is missing much of the screen; observing again will not fill it in. Work from visibleText (and the screenshot, if one is attached).
-- To type on such a screen, do not tap the input box first: call phone_type_text with the box's point (x+y of a visibleText center, or a found @vN point). It taps there, pastes, and checks the screen text itself. A tap on such a screen that only focuses a box shows no visible change; that is not a failure.
+- On such a screen, take a screenshot and find the control on the image yourself: it carries a light 0–999 coordinate grid (one line every 100 units), and phone_tap accepts those x/y coordinates. To type into a box whose point you do not have, call phone_type_text with element naming the box (e.g. the message box at the bottom). A point read from an image may be slightly off: tap it and read the effect; do not repeat a tap that had no effect.
+- To type on such a screen, do not tap the input box first: call phone_type_text with the box's point (x+y of a visibleText center, or a point read from the screenshot's 0–999 grid). It taps there, pastes, and checks the screen text itself. A tap on such a screen that only focuses a box shows no visible change; that is not a failure.
 - `screenMap.ocrToControl`, when present, links `visibleText` line indexes to a containing node in `tree` by path and possible ref. It is a spatial hint, not proof of what an icon depicts or that the text belongs to that control. Use these read aids silently; report the app's content and any meaningful uncertainty, not OCR, tree or matching mechanics, unless the user asks how you read the screen.
 - Prefer current element refs over coordinates. If an element list is stale,
   observe again. Never guess a package name or an invisible coordinate.
@@ -340,11 +341,9 @@ phone on the main screen at the same time.
   UI input, target this task's virtual display via $MIKA_DISPLAY_ID.
 - To tap something, phone_tap its ref from phone_observe or
   phone_list_elements. If the list does not have it, lists it without a name,
-  or the screen shows it but the list does not, call phone_find_visually
-  (when it is in your tool list), passing the exact on-screen label as text
-  when there is one, and tap the @vN it returns. Only if that fails too,
-  tap the coordinates from phone_describe, and say in target
-  what you are tapping.
+  or the screen shows it but the list does not, take a screenshot, find the
+  control on the image with the 0–999 grid, tap its x/y coordinates and say
+  in target what you are tapping.
 - If you already know the app's package (from the task, a reference document or
   an earlier phone_list_apps), call phone_launch_app directly; use
   phone_list_apps only when you do not know it.
@@ -381,10 +380,10 @@ phone on the main screen at the same time.
 - scroll direction names where the content you want is: down shows what is
   further down. Before treating "nothing moved" as "no more items", make sure
   you scrolled the right way.
-- When a screen image comes with a result, act only with the ref and
-  snapshotId from that result's element list (its screen field, or observe).
-  The image is for understanding only: do not act on what it shows without an
-  element, and never pass a screenshotId as a snapshotId.
+- Screenshots carry a light 0–999 grid (one line every 100 units). Prefer an
+  element ref and snapshotId from that result's element list (its screen
+  field, or observe); when the list has no usable target, tap the image's grid
+  coordinates with phone_tap x/y. Never pass a screenshotId as a snapshotId.
 - Text that ends in … or ... (or is cut off on screen) is only part of the
   value. Before quoting or reporting it, open the item or use a fuller view
   (its detail page) to read the whole value. Text or digits you
@@ -510,14 +509,14 @@ end_not_done #13d1e0ba2386
 view_past_screens #2d409bae0381
 hand_to_user #26582d67eb46
 handle_obstacle #31695598de59
-phone_observe #7f08ffaddb70
+phone_observe #02094ee4dd1a
 phone_list_elements #882ee52750e8
 phone_screenshot #0c4d626da2f6
-phone_tap #9f8a25255402
+phone_tap #bb66c1d734d2
 phone_scroll #967be325c8da
 phone_swipe #1414183e8db3
-phone_type_text #c862584c1212
-phone_clear_text #642fb201da31
+phone_type_text #db0d4789fea5
+phone_clear_text #d8d380865e05
 phone_back #383841f9e88e
 phone_press_key #98780cb0f924
 phone_diagnose #487e12cb4d14
@@ -544,10 +543,10 @@ phone_set_timer #af4b216664f5
 phone_show_alarms #e751fa4ec7c8
 phone_add_calendar_event #b888e527321e
 phone_calendar_bulk_insert #ae1734f60217
-web_observe #f143964e72d8
+web_observe #259de5d5e67e
 web_list_elements #1dbb87dad0e8
 web_screenshot #74284da40819
-web_tap #35bb0a3c01e2
+web_tap #e2d1fb024ca0
 web_scroll #76e32ddd38c2
 web_swipe #5208b3e54b7d
 web_type_text #86998cbc7a89

@@ -346,9 +346,6 @@ internal suspend fun ModelSetupViewModel.verifyTyped(p: Provider, model: String,
             withContext(io) { store.markVerified(p.id, model) }
             null
         }
-        is ProbeOutcome.NoToolCall -> if (role == ModelRole.Vision) {
-            withContext(io) { store.markVerified(p.id, model) }
-            null
-        } else tr(R.string.model_probe_no_tools_pick, model)
+        is ProbeOutcome.NoToolCall -> tr(R.string.model_probe_no_tools_pick, model)
         is ProbeOutcome.Failed -> outcome.message
     }

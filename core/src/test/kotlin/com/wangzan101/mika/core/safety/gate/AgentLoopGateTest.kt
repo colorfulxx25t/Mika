@@ -23,7 +23,6 @@ import com.wangzan101.mika.core.model.Message
 import com.wangzan101.mika.core.model.ToolSpec
 import com.wangzan101.mika.core.screen.vision.FRAME_A
 import com.wangzan101.mika.core.screen.vision.JvmTestImageOps
-import com.wangzan101.mika.core.screen.vision.VisionService
 import com.wangzan101.mika.core.screen.vision.says
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -117,7 +116,6 @@ private class StepModel(vararg steps: (List<Message>) -> ModelReply) : ChatModel
 }
 
 private fun step(r: ModelReply): (List<Message>) -> ModelReply = { r }
-private fun locate(target: String, text: String) = step(tools(call("phone_find_visually", """{"target":"$target","text":"$text"}""")))
 private fun StepModel.tapLocated(): (List<Message>) -> ModelReply = {
     val r = results.last()
     tools(call("phone_tap", """{"ref":"${r.s("ref")}","snapshotId":"${r.s("snapshotId")}"}"""))
@@ -307,93 +305,7 @@ class AgentLoopGateTest {
         assertEquals("phone_tap ref=@e3 snapshotId=gone age=unknown", logs[1])
     }
 
-    private fun visionLoop(m: ChatModel, s: ChatScreen, vararg vision: Any, approvals: ApprovalSettings = ApprovalSettings.ASK) = AgentLoop(
-        m, toolDispatcher(s, vision = VisionService(says(*vision), JvmTestImageOps)), "BASE", confirmations = ConfirmationGate(),
-        approvals = approvals,
-    )
-
-    private fun lookFor(target: String) = step(tools(call("phone_find_visually", """{"target":"$target"}""")))
-
-    // 自绘界面上(读屏没有元素)看图找到的点:视觉模型看到「发送」,不花钱,直接点
-    @Test fun locatedSendOnBlankScreenRunsWithoutAsking() = runTest {
-        val s = ChatScreen().apply { png = FRAME_A; blank = true }
-        lateinit var m: StepModel
-        m = StepModel(lookFor("右下角的图标"), { m.tapLocated()(it) }, step(failure("停")))
-        visionLoop(m, s, """{"bbox_2d":[800,900,990,990],"seen":"发送"}""", "是").run("t")
-        assertEquals("vision", m.results[0].s("source"))
-        assertEquals(1, s.taps.size)
-    }
-
-    // 读屏没有文字、视觉模型也没给所见文字:看不出要花钱,照样点
-    @Test fun locatedTapWithNothingToJudgeRunsWithoutAsking() = runTest {
-        val s = ChatScreen().apply { png = FRAME_A; blank = true }
-        lateinit var m: StepModel
-        m = StepModel(lookFor("右下角的图标"), { m.tapLocated()(it) }, step(failure("停")))
-        visionLoop(m, s, """{"bbox_2d":[800,900,990,990]}""", "是").run("t")
-        assertEquals(1, s.taps.size)
-    }
-
-    // 裁定:自绘界面上复看确认过的所见文字就是判定依据;没有不可逆的词就放行(留痕)
-    @Test fun locatedTapWithHarmlessSeenIsAllowed() = runTest {
-        val s = ChatScreen().apply { png = FRAME_A; blank = true }
-        val sink = ListSink()
-        lateinit var m: StepModel
-        m = StepModel(lookFor("开始按钮"), { m.tapLocated()(it) }, step(FINISH))
-        val l = AgentLoop(m, toolDispatcher(s, vision = VisionService(says("""{"bbox_2d":[300,400,700,500],"seen":"开始游戏"}""", "是"), JvmTestImageOps)),
-            "BASE", sink = sink, confirmations = ConfirmationGate())
-        com.wangzan101.mika.core.testing.assertAnswered(DONE, l.run("t"))
-        assertEquals(1, s.taps.size)
-        assertEquals(1, sink.events.filterIsInstance<RunEvent.State>().count { it.name == "gate_unresolved" })
-    }
-
-    // 复审 2:看过 phone_describe 之后的坐标点击按看图得来的点对待
-    @Test fun coordinateTapAfterDescriptionIsVisionSourced() = runTest {
-        val s = ChatScreen().apply { png = FRAME_A; blank = true }
-        val desc = tools(call("phone_describe", """{"task":"点右下角","reason":"读屏是空的"}"""))
-        val m = FakeModel(desc, tools(call("phone_tap", """{"x":900,"y":950}""")), tools(call("phone_tap", """{"x":900,"y":950,"target":"右下角图标"}""")), failure("停"))
-        visionLoop(m, s, "[屏幕] 自绘页面").run("t")
-        val noTarget = m.result(2)
-        assertEquals("invalid_arguments", noTarget.s("error")); assertTrue("target" in noTarget.s("message"))
-        // 看不出要花钱:照样点
-        assertEquals(1, s.taps.size)
-    }
-
-    @Test fun coordinateTapAfterDescriptionOnNamedElementIsAllowed() = runTest {
-        val s = ChatScreen().apply { png = FRAME_A }
-        val desc = tools(call("phone_describe", """{"task":"看聊天对象","reason":"确认"}"""))
-        val m = FakeModel(OBSERVE, desc, tools(call("phone_tap", """{"x":500,"y":40,"target":"标题 张三"}""")), FINISH)
-        com.wangzan101.mika.core.testing.assertAnswered(DONE, visionLoop(m, s, "[屏幕] 聊天页").run("t"))
-        assertEquals(1, s.taps.size)
-    }
-
-    // M6:phone_find_visually 找到的 @vN 也按那一点上的元素判
-    @Test fun locatedTapIsGated() = runTest {
-        val s = ChatScreen().apply { png = FRAME_A }
-        lateinit var m: StepModel
-        m = StepModel(step(OBSERVE), step(TYPE), locate("提交订单按钮", "提交订单"), { m.tapLocated()(it) }, step(failure("没发")))
-        assertEquals(TaskState.Failed("没发", FailKind.GaveUp), visionLoop(m, s).run("给张三发明天见"))
-        assertEquals("@v1", m.results[2].s("ref"))
-        assertEquals("confirmation_required", m.results[3].s("error"))
-        assertEquals("order", m.results[3].s("action"))
-        assertTrue(s.taps.isEmpty())
-    }
-
-    @Test fun harmlessLocatedTapIsAllowed() = runTest {
-        val s = ChatScreen().apply { png = FRAME_A }
-        lateinit var m: StepModel
-        m = StepModel(step(OBSERVE), locate("聊天标题", "张三"), { m.tapLocated()(it) }, step(FINISH))
-        com.wangzan101.mika.core.testing.assertAnswered(DONE, visionLoop(m, s).run("t"))
-        assertEquals(listOf("540,96"), s.taps)
-    }
-
     // 那一点此刻读不到屏:看不出要花钱,照样点
-    @Test fun locatedTapRunsWhenScreenUnreadable() = runTest {
-        val s = ChatScreen().apply { png = FRAME_A; peekFailsAfter = 1 }
-        lateinit var m: StepModel
-        m = StepModel(step(OBSERVE), locate("聊天标题", "张三"), { m.tapLocated()(it) }, step(FINISH))
-        visionLoop(m, s).run("t")
-        assertEquals(1, s.taps.size)
-    }
 
     // 申报必须带金额(只有花钱要同意)
     @Test fun requestNeedsAmount() = runTest {

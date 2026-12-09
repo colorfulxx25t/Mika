@@ -311,7 +311,7 @@ class NoticeFeedDispatcher(
         /** 用轻量模型（没配用主模型）抽一次；提示里已经把通知包好了，整段当一条消息发。没配模型为 null。 */
         private suspend fun extractWithLightModel(app: Context, prompt: String): String? {
             val providers = ProviderStore.get(app)
-            val model = providers.modelFor(ModelRole.Light) ?: providers.modelFor(ModelRole.Main) ?: return null
+            val model = providers.modelFor(ModelRole.Main) ?: return null
             val reply = model.complete("", listOf(Message(Role.User, listOf(Part.Text(prompt)), Author.Mika)), emptyList())
             return reply.parts.filterIsInstance<Part.Text>().joinToString("") { it.text }
         }

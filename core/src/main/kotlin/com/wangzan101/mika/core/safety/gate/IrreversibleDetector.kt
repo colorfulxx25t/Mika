@@ -12,7 +12,6 @@ import com.wangzan101.mika.core.screen.uistate.UiElement
 import com.wangzan101.mika.core.safety.gate.GateTarget
 import com.wangzan101.mika.core.safety.gate.IrrevAction
 import com.wangzan101.mika.core.screen.uistate.PressKeys
-import com.wangzan101.mika.core.tool.LOCATED_REF
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -215,8 +214,8 @@ object IrreversibleDetector {
 
     private fun combo(args: JsonObject) = args.str("key")?.let(CdpKeys::parseCombo)
 
-    /** 打字给的是一个点(坐标,或换成坐标之前的 @vN),不是树里的元素。 */
-    private fun atPoint(args: JsonObject) = args["x"] != null || args.str("ref")?.let(LOCATED_REF::matches) == true
+    /** 打字给的是一个点(坐标),不是树里的元素。 */
+    private fun atPoint(args: JsonObject) = args["x"] != null
 
     /**
      * 组合键按它能对焦点做什么来判:

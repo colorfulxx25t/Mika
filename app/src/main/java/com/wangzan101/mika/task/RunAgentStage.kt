@@ -11,13 +11,11 @@ import com.wangzan101.mika.cap.web.WebHandover
 import com.wangzan101.mika.cap.web.WebSites
 import com.wangzan101.mika.core.action.OutwardPacing
 import com.wangzan101.mika.core.agent.AgentLoop
-import com.wangzan101.mika.core.agent.ModelRouter
 import com.wangzan101.mika.core.agent.TaskState
 import com.wangzan101.mika.core.agent.Turn
 import com.wangzan101.mika.core.cap.web.WEB
 import com.wangzan101.mika.core.learn.knowledge.ChannelFacts
 import com.wangzan101.mika.core.run.record.RunEvent
-import com.wangzan101.mika.core.learn.replay.RouteMatcher
 import com.wangzan101.mika.core.run.RunInput
 import com.wangzan101.mika.core.run.RunOrigin
 import com.wangzan101.mika.core.tool.HandBack
@@ -46,10 +44,6 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
     var mcpEvents by a::mcpEvents
     var liveFeed by a::liveFeed
     val model = m.model
-    val light = m.light
-    val decision = m.decision
-    val routedLight = m.routedLight
-    val lightFallbacks = m.lightFallbacks
     val knowledge = m.knowledge
     val phoneScreen = ph.phoneScreen
     val apps = mem.apps
@@ -131,15 +125,7 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
         confirmTimeoutMs = TaskService.CONFIRM_TIMEOUT_MS,
         selfPackage = service.packageName,
         flags = speed,
-        // 只在 lightSteps 打开、轻量模型能调工具且与主模型不是同一份配置或同一个模型组时生效
         modelFallbacks = chainModels, modelChainProviderIds = chainProviderIds,
-        router = routedLight?.let { ModelRouter(model, it, fallbacks = lightFallbacks) },
-        intentJudge = if (provenance.origin == RunOrigin.Ui) light ?: model else null,
-        intentDecision = if (provenance.origin == RunOrigin.Ui) decision else null,
-        // 选路线是辅助判断:用轻量模型,没配用主模型
-        routes = if (speed.replay) RouteMatcher(light ?: model, routeStore, knowledge, decision) { detail ->
-            sink.event(RunEvent.State(System.currentTimeMillis(), "jev_route", detail))
-        } else null,
         skills = catalog,
         memory = memory,
         interaction = service.interaction(conversationId, channelPeer, key),
@@ -156,7 +142,7 @@ internal suspend fun TaskRun.assembleAgent(a: RunAssembly, m: RunModels, ph: Run
     mcpExternalId?.let { mcpEvents = (service.application as MikaApp).remoteTasks.attach(it, agent.events) }
     // 收尾和学习都是主循环之外的一次性调用:带上各自的备援链和重试
     kit = LearnKit(switches, memory, utterances, tools, agent, catalog, knowledge,
-        RetryingChatModel(listOf(model) + m.mainFallbacks), light?.let { RetryingChatModel(listOf(it) + lightFallbacks) },
+        RetryingChatModel(listOf(model) + m.mainFallbacks),
         runStore, agent.flags.replay, priorTurns)
     return agent
 }

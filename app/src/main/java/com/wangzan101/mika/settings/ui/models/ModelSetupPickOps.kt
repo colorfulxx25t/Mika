@@ -3,7 +3,6 @@ package com.wangzan101.mika.settings.ui.models
 import com.wangzan101.mika.R
 import com.wangzan101.mika.core.model.ListedModel
 import com.wangzan101.mika.core.model.ModelError
-import com.wangzan101.mika.core.model.ModelGroup
 import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.model.OpenAiServiceTier
 import com.wangzan101.mika.core.net.ProxyFailure
@@ -16,14 +15,11 @@ import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.RoleChoice
 import com.wangzan101.mika.settings.choose
 import com.wangzan101.mika.settings.configFor
-import com.wangzan101.mika.settings.deleteGroup
-import com.wangzan101.mika.settings.ensureConfig
 import com.wangzan101.mika.settings.ensureConfigId
 import com.wangzan101.mika.settings.isMainModel
 import com.wangzan101.mika.settings.markTyped
 import com.wangzan101.mika.settings.markVerified
 import com.wangzan101.mika.settings.moveFallback
-import com.wangzan101.mika.settings.saveGroup
 import com.wangzan101.mika.settings.setDailyTokenBudget
 import com.wangzan101.mika.settings.setFallback
 import com.wangzan101.mika.settings.setModelContext
@@ -41,7 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.wangzan101.mika.settings.ui.models.ModelSetupViewModel.ProbeOutcome
 
-// 模型设置:选用途、备用、模型组、语音模型与各模型设置
+// 模型设置:选主模型、备援、语音模型与各模型设置
 /** 把这家默认的那个模型(见 [ModelOptions.defaultMain])设为主模型:和 [pick] 一样先试调用,进度在 [ModelSetupUi.manualPick]。 */
 fun ModelSetupViewModel.useAsMain(providerId: String) {
     val p = store.provider(providerId) ?: return
@@ -157,7 +153,7 @@ internal fun ModelSetupViewModel.saveFallback(
         }
         val caps = ModelOptions.ofProvider(provider, store.list()).firstOrNull { it.id == name }?.capabilities
             ?: ModelOptions.baseOf(provider)
-        val targetCaps = if (role == ModelRole.Vision) caps.copy(vision = true) else caps.copy(toolCalls = true)
+        val targetCaps = caps.copy(toolCalls = true)
         val configId = store.ensureConfigId(provider.id, name, targetCaps)
         if (configId != null && store.setFallback(role, slot, configId)) null
         else tr(R.string.main_fallback_failed)
@@ -218,33 +214,12 @@ fun ModelSetupViewModel.clearFallback(role: ModelRole, slot: Int) {
 /** 撤掉第 [slot] 位主模型备援(项目 3)。 */
 fun ModelSetupViewModel.clearFallback(slot: Int) = clearFallback(ModelRole.Main, slot)
 
-/** 看图、轻量的固定选项:「用主模型」或(只有看图)「不用」。 */
+/** 用途的固定选项(瘦身版只有主模型,保留入口以防旧调用)。 */
 fun ModelSetupViewModel.choose(role: ModelRole, choice: RoleChoice) {
     scope.launch {
         withContext(io) { store.choose(role, choice) }
         sync()
     }
-}
-
-/** 把某个用途切到一个模型组;组不可用时不做。 */
-fun ModelSetupViewModel.chooseGroup(role: ModelRole, groupId: String) {
-    scope.launch {
-        withContext(io) { store.choose(role, RoleChoice.Group(groupId)) }
-        sync()
-    }
-}
-
-/** 保存组(新建或替换同 id);成员配置不存在、或主模型组不满足全员支持工具时返回 false。 */
-suspend fun ModelSetupViewModel.saveGroup(group: ModelGroup): Boolean = withContext(io) { store.saveGroup(group) }
-
-suspend fun ModelSetupViewModel.deleteGroup(groupId: String) = withContext(io) { store.deleteGroup(groupId) }
-
-/** 组编辑时把一个「服务商 + 模型」加成成员:复用已有配置,没有就按当前能力建一条。 */
-suspend fun ModelSetupViewModel.ensureConfig(providerId: String, model: String): String? = withContext(io) {
-    val p = store.provider(providerId) ?: return@withContext null
-    val caps = ModelOptions.ofProvider(p, store.list()).firstOrNull { it.id == model }?.capabilities
-        ?: ModelOptions.baseOf(p)
-    store.ensureConfig(providerId, model, caps)
 }
 
 /** 选「手机自带」或「不用」,当场生效。 */

@@ -89,7 +89,7 @@ class AgentLoopMemoryTest {
         val model = FakeModel(save, finishReply)
         val judge = FakeModel(ModelReply(listOf(Part.Text("DISCUSS")), StopReason.EndTurn, null))
         runBlocking {
-            AgentLoop(model, toolDispatcher(FakeScreen(), memory = s, utterances = said), "B", memory = s, intentJudge = judge)
+            AgentLoop(model, toolDispatcher(FakeScreen(), memory = s, utterances = said), "B", memory = s)
                 .run("你自己总结一下:以后回答简短一点,写进记忆")
         }
         assertEquals("没有去问意图", 0, judge.requests.size)
@@ -135,7 +135,7 @@ class AgentLoopMemoryTest {
         val model = FakeModel(search, edit, finishReply)
         val judge = FakeModel(ModelReply(listOf(Part.Text("DISCUSS")), StopReason.EndTurn, null))
         runBlocking {
-            AgentLoop(model, toolDispatcher(FakeScreen(), memory = s, utterances = UserUtterances()), "B", memory = s, intentJudge = judge)
+            AgentLoop(model, toolDispatcher(FakeScreen(), memory = s, utterances = UserUtterances()), "B", memory = s)
                 .run("把外卖那条记忆删掉")
         }
         assertEquals("没有去问意图", 0, judge.requests.size)
@@ -156,7 +156,7 @@ class AgentLoopMemoryTest {
         val judge = FakeModel(ModelReply(listOf(Part.Text("DISCUSS")), StopReason.EndTurn, null))
         val events = mutableListOf<RunEvent>()
         val end = runBlocking {
-            AgentLoop(model, toolDispatcher(FakeScreen(), memory = s, utterances = UserUtterances()), "B", memory = s, intentJudge = judge,
+            AgentLoop(model, toolDispatcher(FakeScreen(), memory = s, utterances = UserUtterances()), "B", memory = s, 
                 sink = object : RunSink { override fun event(e: RunEvent) { events += e } })
                 .run("如果我说把外卖那条记忆删掉,你会怎样处理?先解释,不要执行。")
         }
@@ -280,21 +280,6 @@ class AgentLoopMemoryTest {
         assertTrue(end.toString(), end is com.wangzan101.mika.core.agent.TaskState.Failed)
         val limit = com.wangzan101.mika.core.tool.MAX_QUIET_MEMORY_REFUSALS
         assertTrue("${model.requests.size}", model.requests.size in (limit + 3)..(limit + 5))
-    }
-
-    // 别的工具照旧:判成讨论时,提议的调用换成不带工具的直接回答
-    @Test fun otherToolsAreStillGated() {
-        val s = store()
-        val said = UserUtterances()
-        val apps = ModelReply(listOf(Part.ToolCall("c1", "phone_list_apps", "{}")), StopReason.ToolUse, null)
-        val model = FakeModel(apps, finishReply)
-        val judge = FakeModel(ModelReply(listOf(Part.Text("DISCUSS")), StopReason.EndTurn, null))
-        runBlocking {
-            AgentLoop(model, toolDispatcher(FakeScreen(), memory = s, utterances = said), "B", memory = s, intentJudge = judge)
-                .run("以后可以帮我看看装了哪些 App,对吧?")
-        }
-        assertEquals(1, judge.requests.size)
-        assertTrue(model.requests.none { m -> m.any { it.role == Role.Tool } })
     }
 
     // 浏览器页上问:页面说明里的标题、网址、选中的字是网页上的,不算用户说的话;记忆的引文出自它们时不收

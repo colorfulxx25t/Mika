@@ -43,7 +43,7 @@ import java.util.UUID
 internal class LearnKit(
     val switches: MemorySwitches, val memory: MemoryStore?, val utterances: UserUtterances?, val dispatcher: ToolDispatcher,
     val agent: AgentLoop, val catalog: GuideCatalog, val knowledge: KnowledgeStore,
-    val model: ChatModel, val light: ChatModel?, val runStore: RunStore?,
+    val model: ChatModel, val runStore: RunStore?,
     val routesOn: Boolean, val priorTurns: List<Turn>,
 )
 
@@ -97,25 +97,24 @@ internal class RunTeardown(
         val recorded = withContext(Dispatchers.IO) { runId?.let { id -> runCatching { k?.runStore?.events(id) }.getOrNull() } }
         val events = recorded?.takeIf { e -> e.any { it is RunEvent.Activity } } ?: synchronized(state.activityLog) { state.activityLog.toList() }
         if (!StopSummary.worthSaying(events, draft)) return null
-        // 还没完成装配就停下的也用开局快照，绝不在收尾时重读已经改变的设置。
-        val (main, light) = if (k != null) k.model to k.light else snapshot()?.let { it.oneShotMain to it.oneShotLight } ?: (null to null)
+        // 瘦身版不再为交代另请模型:和断点交代一样只按记录拼。
         val lang = com.wangzan101.mika.i18n.AppLanguage.resolved(service).tag
         val labels = ToolLabels()
-        return StopSummary(light ?: main, main, language = lang).summarize(k?.agent?.taskText ?: goal, events, draft, labels::label) {
-            ConfirmationNotifier.appLabel(service, it)
-        }
+        return StopSummary.plain(k?.agent?.taskText ?: goal, events, draft, labels::label,
+            appLabel = { ConfirmationNotifier.appLabel(service, it) })
     }
 
     /**
-     * 结果交给用户之后调用(不拖慢、不改交出的回答):回答按用户的要求判结局([OutcomeJudge],轻量模型优先),
-     * 记进运行记录和这一轮对话;只有办成的([LearnGate])才记路线、给回放的路线记成功。
-     * 放弃、失败、取消的不判(结局已经清楚);没动过手的(纯问答、只查了记忆知识,见 [AgentLoop.handsOn])也不判,
-     * 没有要核对是否办成的动作。这些返回 null;判不成是 [RunOutcome.Unknown]。
+     * 结果交给用户之后调用(不拖慢、不改交出的回答):瘦身版不再为结局另请模型,
+     * 动过手、办成交出的运行一律记 [RunOutcome.Unknown](未判定),记进运行记录和这一轮对话。
+     * 放弃、失败、取消的不记(结局已经清楚);没动过手的(纯问答、只查了记忆知识,见 [AgentLoop.handsOn])也不记。
+     * 这些返回 null。
      */
     suspend fun settleOutcome(end: TaskState, conversations: ConversationStore): JudgedOutcome? {
         val k = kit() ?: return null
         if (end !is TaskState.Succeeded || !k.agent.handsOn) return null
-        val judged = OutcomeJudge(k.light ?: k.model, k.model).judge(k.agent.taskText ?: goal, end.answer, k.priorTurns)
+        // 瘦身版:结局判定不再另请模型,记为未判定;办成的路线照记,学习照做。
+        val judged = JudgedOutcome(RunOutcome.Unknown, "未判定(单模型版不起后台判定)")
         val runId = state._runId.value
         if (runId != null) withContext(Dispatchers.IO) {
             k.runStore?.append(runId, judged.event(System.currentTimeMillis()))
@@ -124,7 +123,7 @@ internal class RunTeardown(
                 .onFailure { MikaLog.w(TAG, "could not save run outcome", it) }
         }
         k.agent.noteOutcome(judged.outcome)
-        // 只有办成的才记成路线;从落盘的运行事件里取
+        // 结局一律记未判定,[LearnGate.done] 进不去,这里实际记不成路线(代码保留,待接线恢复)
         if (workflowAttemptId() == null && runId != null && LearnGate.shouldSaveRoute(k.routesOn, end, judged.outcome, runId, goal)) k.runStore?.let { s ->
             saveRoute(goal, withContext(Dispatchers.IO) { s.events(runId) }, k.dispatcher.index)
         }
@@ -141,9 +140,9 @@ internal class RunTeardown(
         val runId = state._runId.value
         val learning = RunLearning(
             k.switches, k.memory, memoryRuntime.skills(), k.catalog,
-            extractor = k.memory?.let { MemoryExtractor(k.light ?: k.model) },
-            drafter = SkillDrafter(k.model),
-            appDrafter = AppKnowledgeDrafter(k.light ?: k.model),
+            extractor = null,
+            drafter = null,
+            appDrafter = null,
             appDrafts = memoryRuntime.appKnowledge(),
             screenMaps = memoryRuntime.screenMaps(),
             ids = { UUID.randomUUID().toString() },

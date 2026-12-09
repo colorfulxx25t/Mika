@@ -11,7 +11,7 @@
 ### invalid: required
 {"ok":false,"error":"invalid_arguments","message":"text: required","recoverable":true}
 ### invalid: located ref elsewhere
-{"ok":false,"error":"ref_expired","message":"ref_expired: the screen has changed since it was located, or this located reference is unknown or expired. Locate it on the screen again.","recoverable":true,"cause":"located_stale"}
+{"ok":true,"typed":1,"pressedEnter":false,"secret":false,"effect":{"kind":"no_effect"},"hint":"Nothing in the interface changed after this action, so it probably did not register. Do not repeat it unchanged: try another way, such as a different element, bringing the target into view first, or another route to the same place."}
 ### finish without evidence
 {"ok":false,"error":"unknown_tool","tool":"finish","message":"There is no tool 'finish' any more. To do that now, reply to the user with your answer as text, without calling any tool. Nothing was done.","recoverable":true}
 ### pay via confirmation

@@ -409,7 +409,7 @@ class TeachRuntime(
 
     private fun model(): ChatModel? {
         val store = ProviderStore.get(app)
-        return store.modelFor(ModelRole.Light) ?: store.modelFor(ModelRole.Main)
+        return store.modelFor(ModelRole.Main)
     }
 
     private fun skills(): PersonalSkills = (app.applicationContext as MikaApp).memory.skills()

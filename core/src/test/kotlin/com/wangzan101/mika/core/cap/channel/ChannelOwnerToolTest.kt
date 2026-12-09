@@ -36,7 +36,7 @@ class ChannelOwnerToolTest {
 
     private fun ctx(capability: ChannelOwnerCapability): ToolContext {
         val ctx = ToolContext(
-            ToolConfig(false, null, false, null, false, false, null, null, null, null, null),
+            ToolConfig(false, null, false, false, false, true, null, null, null, null, null),
             EvidenceLog(), ToolIndex(capability.tools()), null, Shots(),
         )
         capability.onTaskStart(ctx)

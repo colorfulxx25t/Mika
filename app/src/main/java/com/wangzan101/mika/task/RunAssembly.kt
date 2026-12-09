@@ -90,12 +90,6 @@ internal class RunModels(
     val model: ChatModel,
     // 用户在浏览器页上对着一页问的:那一页借给这个任务当当前网页标签
     val pageLoan: PageLoans.Loan<WebTab>?,
-    val light: ChatModel?,
-    val decision: DecisionModel?,
-    val routedLight: ChatModel?,
-    val vision: ChatModel?,
-    val visionFallbacks: List<ChatModel>,
-    val lightFallbacks: List<ChatModel>,
     val mainFallbacks: List<ChatModel>,
     val mainProviderIds: List<String?>,
     val knowledge: KnowledgeStore,

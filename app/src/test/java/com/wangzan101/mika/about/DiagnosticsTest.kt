@@ -65,8 +65,6 @@ class DiagnosticsTest {
         models = DiagnosticsSnapshot.Models(
             providers = providers,
             main = DiagnosticsSnapshot.RoleModel("deepseek-chat", "https://api.deepseek.com/v1"),
-            vision = null,
-            light = DiagnosticsSnapshot.RoleModel("deepseek-chat", "https://api.deepseek.com/v1"),
             chatGptSignedIn = false,
         ),
         runs = runs,
@@ -249,7 +247,6 @@ class DiagnosticsTest {
         assertTrue(t, t.contains("providers: 2"))
         assertTrue(t, t.contains("- OpenAiCompat api.deepseek.com (5 models listed)"))
         assertTrue(t, t.contains("main: deepseek-chat @ api.deepseek.com"))
-        assertTrue(t, t.contains("vision: off"))
         assertTrue(t, t.contains("ChatGPT sign-in: no"))
         assertTrue(t, t.contains("battery whitelist: on, applied"))
         assertTrue(t, t.contains("restore after reboot: off by user, not applied"))

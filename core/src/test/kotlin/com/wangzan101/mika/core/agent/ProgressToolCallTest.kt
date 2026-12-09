@@ -89,17 +89,6 @@ class ProgressToolCallTest {
         assertTrue(events.none { it is RunEvent.ToolResult })
     }
 
-    @Test fun lightModelCannotHideAMainOnlyActionBehindProgress() = runTest {
-        val observe = turn(Part.ToolCall("view", "phone_observe", "{}"))
-        val main = FakeModel(observe, observe, answerReply("已结束"))
-        val light = FakeModel(turn(report(), Part.ToolCall("end", "end_not_done", """{"message":"没有找到"}""")))
-        val loop = AgentLoop(main, toolDispatcher(FakeScreen()), "BASE", sink = sink,
-            flags = SpeedFlags(lightSteps = true), router = ModelRouter(main, light))
-        assertAnswered("已结束", loop.run("查咖啡馆"))
-        assertTrue(events.filterIsInstance<RunEvent.State>().any { it.name == "light_to_main" && it.detail == "end_not_done" })
-        assertTrue(events.none { it is RunEvent.Criteria || it is RunEvent.ToolResult && it.tool == "end_not_done" })
-    }
-
     @Test fun closeoutKeepsAnswerAndAcceptsMisplacedReport() = runTest {
         val model = FakeModel(turn(listApps), turn(report(), Part.Text("结果已整理")))
         assertAnswered("结果已整理", loop(model, maxSteps = 1).run("整理结果"))

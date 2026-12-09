@@ -18,7 +18,6 @@ import com.wangzan101.mika.core.run.waitOrSteer
 import com.wangzan101.mika.core.safety.verify.Evidence
 import com.wangzan101.mika.core.screen.vision.ImageOps
 import com.wangzan101.mika.core.screen.vision.ModelImage
-import com.wangzan101.mika.core.screen.vision.VisionService
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -124,8 +123,6 @@ class ToolDispatcher internal constructor(
     /** 改名前的工具名 → 现在的名字;读旧的个人技能、做法时用,调用旧名时提示新名。 */
     val legacy = LegacyNames(ctx.tools, formerPrefix, renamed, retired, moved)
 
-    /** 看图模型;为空(设置里没有能看图的模型)时不提供视觉类工具。 */
-    val vision: VisionService? get() = ctx.config.vision
     /** 主模型自己看得到图。 */
     val seesImages: Boolean get() = ctx.config.visionEnabled
     /** 写操作成功后等界面稳定再读一屏,把与上一屏的差异放进结果的 screen 字段。 */
@@ -474,8 +471,12 @@ class ToolDispatcher internal constructor(
     /** 动作清单里的「第 N 步」和循环的轮次一致(批里的几步同属一轮);回放没有轮次。 */
     private fun stepLabel() = if (ctx.currentStep > 0) "第${ctx.currentStep}步" else "回放"
 
-    /** 发给主模型的一张图,按 [ModelImage] 统一编码;[screenshotId] 是屏幕画面的回看编号。 */
-    fun modelImage(img: ByteArray, screenshotId: Int?): Part.Image = ModelImage.part(img, imageOps, screenshotId)
+    /** 发给模型的图:按 [ModelImage] 统一编码,[screenshotId] 是屏幕画面的回看编号;
+     * 按设置在副本上叠一层 0–999 坐标网格(只动副本,不碰原图与录像帧)。 */
+    fun modelImage(img: ByteArray, screenshotId: Int?): Part.Image {
+        val gridded = if (ctx.config.gridOverlay) imageOps?.drawGrid(img) ?: img else img
+        return ModelImage.part(gridded, imageOps, screenshotId)
+    }
 
     /**
      * 主模型能看图时此刻在用的那个地方的一帧画面和它的编号(可回看);受保护页面、付款页不给,还什么都没打开、拿不到时为 null。

@@ -218,9 +218,12 @@ class DocsConsistencyTest {
 
     @Test fun docsMentionOnlyThingsThatExist() {
         // Implementation plans intentionally name files and classes that later tasks will create.
-        val bad = docs().filterNot {
-            it.relativeTo(root).invariantSeparatorsPath.startsWith("docs/design/plans/")
-        }.flatMap(::problems)
+        // Design specs and triage notes are dated records: they name things as they were then,
+        // and components removed later do not rewrite history (same reason plans are skipped).
+        val historical = { rel: String ->
+            rel.startsWith("docs/design/plans/") || rel.startsWith("docs/design/specs/") || rel.startsWith("docs/dev/triage-")
+        }
+        val bad = docs().filterNot { historical(it.relativeTo(root).invariantSeparatorsPath) }.flatMap(::problems)
         assertTrue("文档里提到了仓库里没有的东西:\n" + bad.joinToString("\n"), bad.isEmpty())
     }
 }

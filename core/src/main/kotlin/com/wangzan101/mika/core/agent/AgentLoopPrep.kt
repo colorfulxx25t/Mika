@@ -23,7 +23,6 @@ import com.wangzan101.mika.core.screen.map.ScreenMapRender
 import com.wangzan101.mika.core.screen.uistate.interfaces
 import kotlinx.coroutines.CancellationException
 import com.wangzan101.mika.core.general.HISTORY_READ
-import com.wangzan101.mika.core.general.VIEW_USER_SCREEN
 import com.wangzan101.mika.core.agent.AgentLoop.LoopHistory
 import com.wangzan101.mika.core.agent.AgentLoop.LoopOpening
 import com.wangzan101.mika.core.agent.AgentLoop.Companion.APP_CANDIDATES_STATE
@@ -32,7 +31,7 @@ import com.wangzan101.mika.core.agent.AgentLoop.Companion.STEER_MARKER
 // Agent 循环:开场与历史准备、知识注入、运行状态与插话拼接
 internal suspend fun AgentLoop.prepareOpening(raw: String, rawPrior: List<Turn>): LoopOpening {
     // 用户发来的屏幕:这一句给全(那句话、截图、详情),之前几轮里的收成一行;下面都用换好的这句
-    val shots = UserScreenTurns(userScreens, zone, tools.seesImages, canAskVision = !tools.seesImages && tools.vision != null && tools.definitions().any { it.name == VIEW_USER_SCREEN },
+    val shots = UserScreenTurns(userScreens, zone, tools.seesImages, canAskVision = false,
         image = { tools.modelImage(it, null) }, seen = tools::noteUserScreen).also { screens = it }
     user.answerText = shots::asText
     val opening = shots.render(raw)

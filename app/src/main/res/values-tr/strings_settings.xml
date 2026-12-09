@@ -317,4 +317,6 @@
     <string name="settings_search_empty">Eşleşen ayar yok</string>
     <string name="settings_splash_skip">Açılış reklamlarını atla</string>
     <string name="settings_splash_skip_sub">Açtığınız uygulama açılış reklamı gösterdiğinde \"Atla\"ya dokunur</string>
+    <string name="settings_grid_overlay">Ekran görüntülerine 0–999 koordinat ızgarası ekle</string>
+    <string name="settings_grid_overlay_note">Modele gönderilen ekran görüntüsü kopyalarına açık bir koordinat ızgarası çizer; böylece model konumları adlandırabilir. Kaydedilen orijinaller ve kayıt kareleri temiz kalır.</string>
 </resources>

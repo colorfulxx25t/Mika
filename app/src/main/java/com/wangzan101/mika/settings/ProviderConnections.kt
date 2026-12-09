@@ -125,7 +125,6 @@ fun ProviderStore.updateProviderBaseUrl(providerId: String, rawBaseUrl: String):
         }
         _providers.value = updatedProviders
         _configs.value = updatedConfigs
-        health.clearProvider(providerId)
         BaseUrlUpdate.Updated
     }
 }
@@ -181,12 +180,7 @@ fun ProviderStore.removeProvider(providerId: String) {
         _providers.value = _providers.value.filterNot { it.id == providerId }
         val gone = _configs.value.filter { it.providerId == providerId }.map { it.id }.toSet()
         _configs.value = _configs.value.filterNot { it.providerId == providerId }
-        // 组失去这些成员;成员全没了的组删掉,用它的用途退回默认
-        _groups.value = _groups.value
-            .map { g -> g.copy(members = g.members.filterNot { it.configId in gone }) }
-            .filter { it.members.isNotEmpty() }
-        repairGroupRoles()
-        _roles.value = _roles.value.keepOnly(_configs.value.map { it.id }.toSet(), usableGroupIds())
+        _roles.value = _roles.value.keepOnly(_configs.value.map { it.id }.toSet())
         prune()
         if (providerId in keys) setKey(providerId, "")
         _providerKeyRevisions.value -= providerId

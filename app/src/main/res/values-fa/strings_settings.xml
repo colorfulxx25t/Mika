@@ -328,4 +328,6 @@
     <string name="settings_search_empty">تنظیمات مطابقی یافت نشد</string>
     <string name="settings_splash_skip">رد کردن تبلیغ شروع</string>
     <string name="settings_splash_skip_sub">وقتی برنامه‌ای که باز می‌کنید تبلیغ شروع نشان می‌دهد، «رد کردن» را می‌زند</string>
+    <string name="settings_grid_overlay">نمایش شبکهٔ مختصات ۰–۹۹۹ روی اسکرین‌شات‌ها</string>
+    <string name="settings_grid_overlay_note">یک شبکهٔ مختصات کم‌رنگ روی نسخه‌های اسکرین‌شات که به مدل فرستاده می‌شود می‌کشد تا مدل بتواند مکان‌ها را نام ببرد؛ تصویرهای ذخیره‌شده و فریم‌های ضبط دست‌نخورده می‌مانند.</string>
 </resources>

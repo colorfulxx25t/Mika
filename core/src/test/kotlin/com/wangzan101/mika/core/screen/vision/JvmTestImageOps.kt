@@ -58,6 +58,14 @@ object JvmTestImageOps : ImageOps {
         }
     }
 
+    override fun drawGrid(img: ByteArray): ByteArray {
+        val g = decode(img)
+        val xs = (100..900 step 100).map { toPx(it, g.w) }
+        val ys = (100..900 step 100).map { toPx(it, g.h) }
+        // 灰度图里用 255 代表网格线
+        return encode(g.w, g.h) { x, y -> if (x in xs || y in ys) 255 else g[x, y] }
+    }
+
     override fun crop(img: ByteArray, box: IntArray): ByteArray {
         require(box.size == 4) { "box must be [l, t, r, b]" }
         val g = decode(img)

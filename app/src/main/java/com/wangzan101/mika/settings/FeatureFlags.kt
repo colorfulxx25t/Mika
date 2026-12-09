@@ -153,6 +153,13 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         prefs.edit().putBoolean(KEEP_SCREEN_ON, on).commit()
     }
 
+    /** 发给模型的截图副本上叠一层 0–999 坐标网格(只动副本,不碰保存的原图与录像帧);默认开。 */
+    fun gridOverlay(): Boolean = prefs.getBoolean(GRID_OVERLAY, true)
+
+    fun setGridOverlay(on: Boolean) {
+        prefs.edit().putBoolean(GRID_OVERLAY, on).commit()
+    }
+
     /** Hide this activity in Recents; changing it is synchronized with the system by RecentsExclusion. */
     fun excludeFromRecents(): Boolean = prefs.getBoolean(EXCLUDE_FROM_RECENTS, false)
 
@@ -574,6 +581,7 @@ class FeatureFlags(private val prefs: SharedPreferences) {
         private const val TASK_TOKEN_BUDGET = "task_token_budget"
         private const val PROACTIVE_DAILY_TOKEN_BUDGET = "proactive_daily_token_budget"
         private const val KEEP_SCREEN_ON = "keep_screen_on"
+        private const val GRID_OVERLAY = "grid_overlay"
         private const val EXCLUDE_FROM_RECENTS = "exclude_from_recents"
         private const val KEEP_RUN_SCREENS = "keep_run_screens"
         private const val SHOW_TASK_COST = "show_task_cost"

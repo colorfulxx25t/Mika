@@ -43,12 +43,12 @@ internal suspend fun AgentLoop.keepFinished(history: MutableList<Message>, inbox
 
 /** 插话只取消正在等待的模型请求(本步不写进历史,下一步带着插话重问);工具调用进入执行入口后由它自己做完。 */
 internal suspend fun AgentLoop.routedOrRedirect(
-    inbox: RunInbox?, history: List<Message>, specs: List<ToolSpec>, track: StepTrack, step: Int, restarted: (Long) -> Unit,
+    inbox: RunInbox?, history: List<Message>, specs: List<ToolSpec>, step: Int,
     onText: ((String) -> Unit)?,
 ): Pair<ModelReply, ChatModel>? {
-    if (inbox == null) return caller.routed(history, specs, track, step, restarted, onText)
+    if (inbox == null) return caller.askRouted(history, specs, step, onText = onText)
     return coroutineScope {
-        val pending = async { caller.routed(history, specs, track, step, restarted, onText) }
+        val pending = async { caller.askRouted(history, specs, step, onText = onText) }
         select<Pair<ModelReply, ChatModel>?> {
             pending.onAwait { it }
             inbox.redirects.onReceive {

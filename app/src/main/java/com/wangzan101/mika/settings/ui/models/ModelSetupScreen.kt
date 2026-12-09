@@ -123,9 +123,6 @@ fun ModelSetupScreen(
     var picking by rememberSaveable { mutableStateOf<ModelRole?>(null) }
     var pickingFallbackRole by rememberSaveable { mutableStateOf<ModelRole?>(null) }
     var pickingFallbackSlot by rememberSaveable { mutableStateOf<Int?>(null) }
-    var groupsOpen by rememberSaveable { mutableStateOf(false) }
-    // "" 表示新建,null 表示不在编辑组
-    var groupEditing by rememberSaveable { mutableStateOf<String?>(null) }
     var openProvider by rememberSaveable { mutableStateOf<String?>(null) }
     var allModels by rememberSaveable { mutableStateOf(false) }
     var openDecision by rememberSaveable { mutableStateOf(false) }
@@ -168,7 +165,6 @@ fun ModelSetupScreen(
         clearFallback = vm::clearFallback,
         moveFallback = vm::moveFallback,
         openProviders = { showProviders = true },
-        openGroups = { groupsOpen = true },
         next = onDone, openSpeech = onOpenSpeech,
         openVoice = onOpenVoice, openImage = onOpenImage, openVideo = onOpenVideo, openUsage = onOpenUsage,
         openVoiceCatalog = onOpenVoiceCatalog, openCallMode = onOpenCallMode,
@@ -178,8 +174,6 @@ fun ModelSetupScreen(
     // 内部子页:标识稳定(换数据不重演动画)、带着层级(决定滑动方向)
     val origin: ModelSubPage = when {
         openDecision -> ModelSubPage.Decision
-        groupEditing != null -> ModelSubPage.GroupEdit(groupEditing ?: "")
-        groupsOpen -> ModelSubPage.Groups
         provider != null && allModels -> ModelSubPage.AllModels(provider.id, showProviders)
         provider != null -> ModelSubPage.Detail(provider.id, showProviders)
         showProviders -> ModelSubPage.Providers
@@ -248,25 +242,6 @@ fun ModelSetupScreen(
                 }
             }
         }
-        is ModelSubPage.Groups -> {
-            BackHandler { groupsOpen = false }
-            ModelGroupsScreen(
-                ui, onBack = { groupsOpen = false },
-                onNew = { groupEditing = "" },
-                onEdit = { groupEditing = it },
-            )
-        }
-        is ModelSubPage.GroupEdit -> {
-            BackHandler { groupEditing = null }
-            ModelGroupEditorScreen(
-                ui, page.id.takeIf { it.isNotEmpty() },
-                onBack = { groupEditing = null },
-                onSave = { vm.saveGroup(it) },
-                onDelete = { vm.deleteGroup(it) },
-                ensureConfig = { p, m -> vm.ensureConfig(p, m) },
-                onSetContext = vm::setModelContext,
-            )
-        }
         is ModelSubPage.Providers -> {
             BackHandler { showProviders = false }
             Page(ModelsCopy.PROVIDERS, onBack = { showProviders = false }) {
@@ -322,8 +297,6 @@ fun ModelSetupScreen(
                     pick = { pid, model -> vm.pick(role, pid, model) { picking = null } },
                     pickManual = { pid, model -> vm.pickManual(role, pid, model) { picking = null } },
                     choose = { vm.choose(role, it); picking = null },
-                    chooseGroup = { vm.chooseGroup(role, it); picking = null },
-                    manageGroups = { picking = null; groupsOpen = true },
                     addProvider = vm::openForm,
                 ),
                 onBack = { picking = null },
@@ -367,9 +340,7 @@ private sealed class ModelSubPage(val depth: Int) {
     data object Main : ModelSubPage(0)
     data object Decision : ModelSubPage(1)
     data object Providers : ModelSubPage(1)
-    data object Groups : ModelSubPage(1)
     /** id 为空串表示新建组。 */
-    data class GroupEdit(val id: String) : ModelSubPage(2)
     data class AddProvider(val level: Int) : ModelSubPage(level)
     data class Detail(val id: String, val fromProviders: Boolean) : ModelSubPage(if (fromProviders) 2 else 1)
     data class AllModels(val id: String, val fromProviders: Boolean) : ModelSubPage(if (fromProviders) 3 else 2)
@@ -422,8 +393,6 @@ class ModelSetupActions(
     val next: () -> Unit = {},
     /** 打开一家账号登录的说明面板。 */
     val openSignIn: (SignInKind) -> Unit = {},
-    /** 打开模型组管理页;上手流程不显示入口。 */
-    val openGroups: () -> Unit = {},
     val setReasoningEffort: (ModelRole, String?) -> Unit = { _, _ -> },
     val setModelContext: (String, ModelContextSettings) -> Boolean = { _, _ -> false },
 )
@@ -498,9 +467,6 @@ fun ModelSetupContent(
                         VideoModelSection(actions.openVideo)
                         VoiceCatalogSection(actions.openVoiceCatalog)
                     }
-                    GroupCard(Modifier.padding(top = 8.dp)) {
-                        ListRow(MikaIcons.Leaf, ModelsCopy.GROUPS, first = true, onClick = actions.openGroups) { RowChevron() }
-                    }
                     actions.openDecision?.let { openDecision ->
                         GroupCard {
                             ListRow(MikaIcons.Route, stringResource(R.string.jev_title),
@@ -508,8 +474,6 @@ fun ModelSetupContent(
                         }
                     }
                     FallbackSection(ui, ModelRole.Main, actions.pickRoleFallback, actions.clearFallback, actions.moveFallback)
-                    FallbackSection(ui, ModelRole.Vision, actions.pickRoleFallback, actions.clearFallback, actions.moveFallback)
-                    FallbackSection(ui, ModelRole.Light, actions.pickRoleFallback, actions.clearFallback, actions.moveFallback)
                 }
                 Spacer(Modifier.height(16.dp))
             }
