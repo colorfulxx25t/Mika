@@ -51,6 +51,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.wangzan101.mika.R
+import com.wangzan101.mika.chat.ConversationSummary
+import com.wangzan101.mika.chat.Project
+import com.wangzan101.mika.chat.ui.ChatCopy
+import com.wangzan101.mika.ui.components.MikaDialog
+import com.wangzan101.mika.ui.components.RowValue
+import androidx.compose.ui.text.style.TextOverflow
 import com.wangzan101.mika.core.trigger.ConditionNotify
 import com.wangzan101.mika.core.trigger.PlanDraft
 import com.wangzan101.mika.core.trigger.PlanExecutionWindow
@@ -109,6 +115,12 @@ fun PlanEditorDialog(
     deviceAccess: DeviceAccessSettings? = null,
     /** 小时制跟系统设置,编辑器里不另给开关;测试可固定成某一种。 */
     use24Hour: Boolean = systemUses24Hour(),
+    /** 可选的归属项目与父对话列表(用于把定时任务归入项目或挂到某条主对话下级)。 */
+    projects: List<Project> = emptyList(),
+    parentCandidates: List<ConversationSummary> = emptyList(),
+    initialProjectId: String? = null,
+    initialParentId: String? = null,
+    onSaveBinding: (threadId: String, projectId: String?, parentId: String?) -> Unit = { _, _, _ -> },
 ) {
     val locale = uiLocale()
     // 时区选择器要用的本地化索引建起来较慢,编辑器一打开就在后台预热,点开选择器时直接有列表。
@@ -123,6 +135,11 @@ fun PlanEditorDialog(
     var pickingTime by remember(original?.id) { mutableStateOf<TimeTarget?>(null) }
     var pickingZone by remember(original?.id) { mutableStateOf(false) }
     var conditionExpanded by remember(original?.id) { mutableStateOf(draft.condition.isNotBlank()) }
+    var selectedProjectId by remember(original?.id, initialProjectId) { mutableStateOf(initialProjectId) }
+    var selectedParentId by remember(original?.id, initialParentId) { mutableStateOf(initialParentId) }
+    var pickingProject by remember(original?.id) { mutableStateOf(false) }
+    var pickingParent by remember(original?.id) { mutableStateOf(false) }
+    val isZh = locale.language == "zh"
 
     val nowMs = System.currentTimeMillis()
     val pickerZone = runCatching { ZoneId.of(draft.zone.trim()) }.getOrElse { ZoneId.systemDefault() }
@@ -183,6 +200,114 @@ fun PlanEditorDialog(
             },
         )
     }
+    if (pickingProject) {
+        val c = MikaTheme.colors
+        MikaDialog(
+            onDismissRequest = { pickingProject = false },
+            title = { Text(if (isZh) "选择所属项目" else "Choose project") },
+            text = {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(MikaShapes.Tile)
+                            .clickable {
+                                selectedProjectId = null
+                                // 选了独立对话就不再挂项目内父对话:父对话属于某项目时一并清掉,免得归属自相矛盾
+                                if (selectedParentId != null &&
+                                    parentCandidates.firstOrNull { it.id == selectedParentId }?.projectId != null
+                                ) {
+                                    selectedParentId = null
+                                }
+                                pickingProject = false
+                            }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(MikaIcons.Chats, null, Modifier.size(16.dp), tint = if (selectedProjectId == null) c.accent else c.ink2)
+                        Text(if (isZh) "不归属项目(独立对话)" else "No project", Modifier.weight(1f), style = MikaType.Body, color = if (selectedProjectId == null) c.accent else c.ink)
+                        if (selectedProjectId == null) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
+                    }
+                    projects.forEach { p ->
+                        val active = p.id == selectedProjectId
+                        Row(
+                            Modifier.fillMaxWidth().clip(MikaShapes.Tile)
+                                .clickable {
+                                    selectedProjectId = p.id
+                                    if (selectedParentId != null) {
+                                        val parentProj = parentCandidates.firstOrNull { it.id == selectedParentId }?.projectId
+                                        if (parentProj != p.id) selectedParentId = null
+                                    }
+                                    pickingProject = false
+                                }
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(MikaIcons.Folder, null, Modifier.size(16.dp), tint = if (active) c.accent else c.ink2)
+                            Text(p.name, Modifier.weight(1f), style = MikaType.Body, color = if (active) c.accent else c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (active) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { pickingProject = false }) { Text(tr(R.string.cancel)) } },
+        )
+    }
+    if (pickingParent) {
+        val c = MikaTheme.colors
+        val projectNames = remember(projects) { projects.associate { it.id to it.name } }
+        val filtered = remember(parentCandidates, selectedProjectId, newThreadId) {
+            parentCandidates.filter { it.id != newThreadId && (selectedProjectId == null || it.projectId == selectedProjectId) }
+        }
+        MikaDialog(
+            onDismissRequest = { pickingParent = false },
+            title = { Text(if (isZh) "选择父对话" else "Choose parent chat") },
+            text = {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(MikaShapes.Tile)
+                            .clickable {
+                                selectedParentId = null
+                                pickingParent = false
+                            }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(MikaIcons.Chats, null, Modifier.size(16.dp), tint = if (selectedParentId == null) c.accent else c.ink2)
+                        Text(if (isZh) "不挂载(项目顶层)" else "None (top level)", Modifier.weight(1f), style = MikaType.Body, color = if (selectedParentId == null) c.accent else c.ink)
+                        if (selectedParentId == null) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
+                    }
+                    filtered.forEach { conv ->
+                        val active = conv.id == selectedParentId
+                        val pName = conv.projectId?.let(projectNames::get)
+                        val title = ChatCopy.plainTitle(conv.title).ifBlank { if (isZh) "未命名对话" else "Untitled" }
+                        Row(
+                            Modifier.fillMaxWidth().clip(MikaShapes.Tile)
+                                .clickable {
+                                    selectedParentId = conv.id
+                                    if (conv.projectId != null) selectedProjectId = conv.projectId
+                                    pickingParent = false
+                                }
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(MikaIcons.Message, null, Modifier.size(16.dp), tint = if (active) c.accent else c.ink2)
+                            Column(Modifier.weight(1f)) {
+                                Text(title, style = MikaType.Body, color = if (active) c.accent else c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (pName != null) Text(pName, style = MikaType.Caption, color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (active) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { pickingParent = false }) { Text(tr(R.string.cancel)) } },
+        )
+    }
 
     val titleRes = when {
         original != null -> R.string.plans_edit_title
@@ -209,7 +334,11 @@ fun PlanEditorDialog(
                                     editedTrigger(draft, original, newId, newThreadId, System.currentTimeMillis())
                                 }
                                 if (saved.isFailure) attempted = true
-                                else onSave(saved.getOrThrow())
+                                else {
+                                    val trigger = saved.getOrThrow()
+                                    onSaveBinding(trigger.threadId, selectedProjectId, selectedParentId)
+                                    onSave(trigger)
+                                }
                             },
                             modifier = Modifier.testTag("plan-editor-save"),
                             kind = ButtonKind.Primary,
@@ -250,6 +379,39 @@ fun PlanEditorDialog(
                                     minLines = 2,
                                     maxLines = 5,
                                 )
+                            }
+                        }
+
+                        if (projects.isNotEmpty() || parentCandidates.isNotEmpty()) {
+                            val projectNames = remember(projects) { projects.associate { it.id to it.name } }
+                            val currentProjectLabel = selectedProjectId?.let(projectNames::get)
+                                ?: if (isZh) "不归属项目(独立对话)" else "No project"
+                            val currentParentLabel = selectedParentId?.let { pid ->
+                                parentCandidates.firstOrNull { it.id == pid }?.title?.let(ChatCopy::plainTitle)?.ifBlank { null }
+                                    ?: if (isZh) "已选父对话" else "Selected parent"
+                            } ?: if (isZh) "不挂载(项目顶层)" else "None (top level)"
+                            GroupLabel(if (isZh) "归属位置" else "Placement")
+                            GroupCard {
+                                if (projects.isNotEmpty()) {
+                                    ListRow(
+                                        MikaIcons.Folder,
+                                        if (isZh) "所属项目" else "Project",
+                                        first = true,
+                                        onClick = { pickingProject = true },
+                                    ) {
+                                        RowValue(currentProjectLabel)
+                                    }
+                                }
+                                if (parentCandidates.isNotEmpty()) {
+                                    ListRow(
+                                        MikaIcons.Chats,
+                                        if (isZh) "挂到父对话下级" else "Nest under parent chat",
+                                        first = projects.isEmpty(),
+                                        onClick = { pickingParent = true },
+                                    ) {
+                                        RowValue(currentParentLabel)
+                                    }
+                                }
                             }
                         }
 

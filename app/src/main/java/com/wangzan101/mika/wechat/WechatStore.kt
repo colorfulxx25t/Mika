@@ -54,6 +54,13 @@ class WechatStore(
     // The switch reports the durable grant. Block local use immediately while a failed revocation can be retried.
     private var revocationPending = false
     val allowUnlock: StateFlow<Boolean> = _allowUnlock.asStateFlow()
+    // 微信绑定目标对话的实时状态:侧栏徽标收集它,改绑后立刻刷新
+    private val _ownerThread = MutableStateFlow(ownerThreadId())
+    val ownerThread: StateFlow<String?> = _ownerThread.asStateFlow()
+
+    private fun refreshOwnerThread() {
+        _ownerThread.value = ownerThreadId()
+    }
 
     @Synchronized fun account(): WechatAccount? = account
 
@@ -68,6 +75,7 @@ class WechatStore(
         }
         writeAtomic(credentials, cipher.encrypt(json.encodeToString(WechatAccount.serializer(), value).toByteArray()))
         account = value
+        refreshOwnerThread()
     }
 
     @Synchronized fun clear() {
@@ -76,6 +84,7 @@ class WechatStore(
         state = WechatState()
         credentials.delete()
         saveState()
+        refreshOwnerThread()
     }
 
     @Synchronized fun enabled() = state.enabled
@@ -157,6 +166,7 @@ class WechatStore(
             saveState(next)
             state = next
         }
+        refreshOwnerThread()
         return ChannelPeer(WechatChannel.ID, peerId, thread)
     }
 
@@ -171,6 +181,7 @@ class WechatStore(
             saveState(next)
             state = next
         }
+        refreshOwnerThread()
         return ChannelPeer(WechatChannel.ID, owner, thread)
     }
 
@@ -215,6 +226,56 @@ class WechatStore(
         if (state.contextTokens[current.ownerId].isNullOrBlank()) return null
         val thread = state.threads[current.ownerId] ?: return null
         return ChannelPeer(WechatChannel.ID, current.ownerId, thread)
+    }
+
+    /** 当前微信主人绑定的目标对话编号;未绑定或尚未建过线程时为 null。 */
+    @Synchronized fun ownerThreadId(): String? = account?.ownerId?.let { state.threads[it] }
+
+    /**
+     * 将微信通道绑定到指定对话(如「日常使用」项目的主对话),实现 App 与微信上下文和共享工作区合一;
+     * 传 null 则解绑,下次收到微信消息时恢复独立新建微信对话。
+     */
+    @Synchronized fun setOwnerThread(threadId: String?): Boolean {
+        val owner = account?.ownerId ?: return false
+        val cleaned = threadId?.trim()?.takeIf { it.isNotEmpty() }
+        val nextThreads = if (cleaned == null) state.threads - owner else state.threads + (owner to cleaned)
+        if (nextThreads == state.threads) return true
+        val oldThread = state.threads[owner]
+        val next = if (cleaned != null) {
+            // 改绑到新目标对话:属于机主的挂起消息同步换到新线程,旧线程的来源登记也跟着换,
+            // 否则后续 accepts() 对不上新线程,挂起消息永久卡住
+            state.copy(
+                threads = nextThreads,
+                pending = state.pending.map { m ->
+                    if (m.peer.channelId == WechatChannel.ID && m.peer.peerId == owner) m.copy(peer = m.peer.copy(threadId = cleaned)) else m
+                },
+                recentSources = if (oldThread != null) {
+                    state.recentSources.map { if (it.threadId == oldThread) it.copy(threadId = cleaned) else it }
+                } else {
+                    state.recentSources
+                },
+            )
+        } else {
+            // 解绑:清掉机主的旧线程挂起消息,防止后续 accepts() 永远卡住
+            state.copy(
+                threads = nextThreads,
+                pending = state.pending.filterNot { it.peer.channelId == WechatChannel.ID && it.peer.peerId == owner },
+            )
+        }
+        saveState(next)
+        state = next
+        refreshOwnerThread()
+        return true
+    }
+
+    /** 目标对话被删除时自动解除微信绑定,防止后续消息写入已删除墓碑会话。 */
+    @Synchronized fun onConversationDeleted(conversationId: String) {
+        if (state.threads.values.none { it == conversationId }) return
+        val nextThreads = state.threads.filterValues { it != conversationId }
+        val next = state.copy(threads = nextThreads)
+        runCatching { saveState(next) }
+        state = next
+        refreshOwnerThread()
     }
 
     private fun readState(): WechatState = if (stateFile.isFile) runCatching {

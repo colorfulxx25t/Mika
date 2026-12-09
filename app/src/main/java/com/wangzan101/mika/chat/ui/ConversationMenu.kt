@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.wangzan101.mika.R
 import com.wangzan101.mika.chat.Project
+import com.wangzan101.mika.i18n.uiLocale
 import com.wangzan101.mika.ui.components.GlassBlurSupported
 import com.wangzan101.mika.ui.components.floatShadow
 import com.wangzan101.mika.ui.theme.MikaIcons
@@ -91,16 +92,19 @@ internal fun ConversationMenu(
     onDelete: () -> Unit,
     onSelect: () -> Unit,
     onDismiss: () -> Unit,
+    onMoveToProject: (() -> Unit)? = null,
 ) {
     val c = MikaTheme.colors
+    val moveLabel = if (uiLocale().language == "zh") "移至项目" else "Move to project"
     LongPressMenu(
         bounds, progress, pane = stringResource(R.string.drawer_actions), tag = "drawer-menu",
         entries = listOfNotNull(
             MenuEntry(stringResource(R.string.drawer_select), MikaIcons.ListChecks, "drawer-menu-select", onClick = onSelect),
-            if (item.archived) null else MenuEntry(stringResource(if (item.pinned) R.string.unpin else R.string.pin), MikaIcons.Pin, "drawer-menu-pin", onClick = onPin),
+            if (item.archived || item.isChild) null else MenuEntry(stringResource(if (item.pinned) R.string.unpin else R.string.pin), MikaIcons.Pin, "drawer-menu-pin", onClick = onPin),
+            if (onMoveToProject != null && !item.isChild) MenuEntry(moveLabel, MikaIcons.Folder, "drawer-menu-move-project", onClick = onMoveToProject) else null,
             when {
                 item.archived -> MenuEntry(stringResource(R.string.drawer_unarchive), MikaIcons.Archive, "drawer-menu-unarchive", onClick = onUnarchive)
-                item.saved && !item.running -> MenuEntry(stringResource(R.string.drawer_archive), MikaIcons.Archive, "drawer-menu-archive", onClick = onArchive)
+                item.saved && !item.running && !item.isChild -> MenuEntry(stringResource(R.string.drawer_archive), MikaIcons.Archive, "drawer-menu-archive", onClick = onArchive)
                 else -> null
             },
             MenuEntry(stringResource(R.string.drawer_rename), MikaIcons.Edit, "drawer-menu-rename", onClick = onRename),

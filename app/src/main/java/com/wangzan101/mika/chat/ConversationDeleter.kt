@@ -10,9 +10,9 @@ import kotlin.coroutines.CoroutineContext
 
 /**
  * 删掉一个对话会连带什么:有没有在跑或排队的任务(会被停掉),绑在它上面的定时任务有几条(会保留),
- * 它是前台对话时派活开的子对话有几个(会保留,删完回到对话列表里)。
+ * 它是前台对话时派活开的子对话有几个([keptChildren] 保留不动,[deletedChildren] 随它一并删掉)。
  */
-data class DeleteImpact(val runningTask: Boolean, val schedules: Int, val keptChildren: Int = 0)
+data class DeleteImpact(val runningTask: Boolean, val schedules: Int, val keptChildren: Int = 0, val deletedChildren: Int = 0)
 
 /** 一次批量删除的进度:一共 [total] 条,已经处理 [done] 条,其中 [failed] 条没删成。 */
 data class DeleteBatch(val total: Int, val done: Int, val failed: Int) {
@@ -44,25 +44,49 @@ class ConversationDeleter(
     private val isSharedWorkspace: (String) -> Boolean = { store.projectId(it) != null },
     private val onDeleted: suspend (String) -> Unit = {},
 ) {
-    fun impact(conversationId: String): DeleteImpact =
-        DeleteImpact(conversationId in active.value, runCatching { schedulesOf(conversationId).size }.getOrDefault(0),
-            runCatching { store.deskChildren(conversationId).size }.getOrDefault(0))
+    private fun cascadeTargets(conversationId: String): List<String> =
+        (listOf(conversationId) + runCatching { store.deskChildrenAll(conversationId) }.getOrDefault(emptyList())).distinct()
+
+    fun impact(conversationId: String): DeleteImpact {
+        val targets = cascadeTargets(conversationId)
+        val running = targets.any { it in active.value }
+        val scheds = targets.sumOf { id -> runCatching { schedulesOf(id).size }.getOrDefault(0) }
+        // 除它自己之外被级联删掉的子对话数
+        val deletedChildren = (targets.size - 1).coerceAtLeast(0)
+        return DeleteImpact(running, scheds, keptChildren = 0, deletedChildren = deletedChildren)
+    }
 
     suspend fun delete(conversationId: String) {
-        if (conversationId in active.value) {
-            cancelTasks(conversationId)
-            withTimeoutOrNull(stopWaitMs) { active.first { conversationId !in it } }
+        val targets = withContext(io) { cascadeTargets(conversationId) }
+        val targetSet = targets.toSet()
+        val activeTargets = active.value.filter { it in targetSet }
+        if (activeTargets.isNotEmpty()) {
+            activeTargets.forEach(cancelTasks)
+            withTimeoutOrNull(stopWaitMs) { active.first { current -> current.none { it in targetSet } } }
         }
-        val sharedWorkspace = withContext(io) {
-            val shared = isSharedWorkspace(conversationId)
+        val deletedWithShared = withContext(io) {
+            val allTargets = (targets + cascadeTargets(conversationId)).distinct()
+            val sharedMain = isSharedWorkspace(conversationId)
             forgetRemoteTasks(conversationId)
+            val result = mutableListOf<Pair<String, Boolean>>()
+            // 先删全部子对话,最后删父对话:中途失败也不遗留孤儿子对话
+            for (child in allTargets) {
+                if (child == conversationId) continue
+                val sharedChild = isSharedWorkspace(child)
+                forgetRemoteTasks(child)
+                runCatching { store.delete(child) }
+                result += child to sharedChild
+            }
             store.delete(conversationId)
-            shared
+            result += conversationId to sharedMain
+            result
         }
         // Only clean up standalone attachments after history is removed; shared project workspaces stay intact.
-        if (!sharedWorkspace) {
-            try { deleteWorkspace(conversationId) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+        for ((id, shared) in deletedWithShared) {
+            if (!shared) {
+                try { deleteWorkspace(id) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+            }
+            try { onDeleted(id) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         }
-        try { onDeleted(conversationId) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
     }
 }

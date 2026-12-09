@@ -35,8 +35,7 @@ class ProjectDeleter(
         val memberSet = memberIds.toSet()
         val runningCount = active.value.count { it in memberSet }
         val scheduleCount = memberIds.sumOf { id -> runCatching { schedulesOf(id).size }.getOrDefault(0) }
-        val kept = memberIds.flatMap { id -> runCatching { conversations.deskChildren(id) }.getOrDefault(emptyList()) }.toSet() - memberSet
-        return ProjectDeleteImpact(memberIds.size, runningCount, scheduleCount, kept.size)
+        return ProjectDeleteImpact(memberIds.size, runningCount, scheduleCount, keptChildren = 0)
     }
 
     suspend fun delete(projectId: String) {
@@ -48,7 +47,7 @@ class ProjectDeleter(
             withTimeoutOrNull(stopWaitMs) { active.first { current -> current.none { it in memberSet } } }
         }
         val deletedIds = withContext(io) {
-            // 停完任务后重新收集一次成员(期间可能有新落盘的旁文件)，然后删记录与项目定义
+            // 停完任务后重新收集一次成员(含期间新落盘的子对话),然后级联清空全部父子对话与项目定义
             val allMembers = (memberIds + memberConversationIds(projectId)).distinct()
             for (id in allMembers) {
                 forgetRemoteTasks(id)
@@ -62,11 +61,25 @@ class ProjectDeleter(
     }
 
     /**
-     * 项目里的对话:存下了首轮、旁文件指向这个项目的,加上任务在跑或排队、首轮还没存下的。
-     * 新对话发出首句时先写 `.project` 旁文件,首轮等任务收尾才写进对话文件,[ConversationStore.list] 里还没有它;
-     * 漏掉它,删项目时它的任务不停,收尾时又把对话写回来。
+     * 项目里的全部对话:归属此项目的所有可见与隐藏对话、尚未落盘的活跃对话,以及它们派出的全部子对话。
      */
-    fun memberConversationIds(projectId: String): List<String> =
-        (conversations.list(includeArchived = true).filter { it.projectId == projectId }.map { it.id } +
-            active.value.filter { conversations.projectId(it) == projectId }).distinct()
+    fun memberConversationIds(projectId: String): List<String> {
+        val direct = LinkedHashSet<String>()
+        direct += conversations.allProjectMemberIds(projectId)
+        active.value.forEach { id ->
+            if (conversations.projectId(id) == projectId) direct += id
+            else {
+                var cur = conversations.deskParent(id)
+                var depth = 0
+                while (cur != null && depth++ < 8) {
+                    if (cur in direct || conversations.projectId(cur) == projectId) {
+                        direct += id
+                        break
+                    }
+                    cur = conversations.deskParent(cur)
+                }
+            }
+        }
+        return direct.toList()
+    }
 }

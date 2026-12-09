@@ -18,7 +18,12 @@ import com.wangzan101.mika.chat.ProjectEnvStore
 import com.wangzan101.mika.i18n.trPlural
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.wangzan101.mika.i18n.uiLocale
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,12 +61,27 @@ import com.wangzan101.mika.ui.theme.MikaIcons
 import com.wangzan101.mika.ui.theme.MikaTheme
 import com.wangzan101.mika.ui.theme.MikaType
 
-/** 侧栏「项目」段头与「新建项目」入口。 */
+/** 侧栏「项目」段头与「新建项目」入口;项目内有任务在跑时附带「后台屏」快捷入口。 */
 @Composable
-internal fun ProjectsHeader(onNewProject: () -> Unit) {
+internal fun ProjectsHeader(
+    onNewProject: () -> Unit,
+    hasRunning: Boolean = false,
+    onScreens: () -> Unit = {},
+) {
     val c = MikaTheme.colors
     Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.Bottom) {
         Box(Modifier.weight(1f)) { SectionLabel(stringResource(R.string.drawer_projects)) }
+        if (hasRunning) {
+            Row(
+                Modifier.clip(NavShape).clickable(role = Role.Button, onClick = onScreens)
+                    .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp).testTag("drawer-projects-screens"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(MikaIcons.Screens, null, Modifier.size(13.dp), tint = c.accent)
+                Text(stringResource(R.string.screens_title), style = MikaType.Hint, color = c.accent)
+            }
+        }
         Row(
             Modifier.clip(NavShape).clickable(role = Role.Button, onClick = onNewProject)
                 .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 4.dp).testTag("drawer-new-project"),
@@ -74,7 +94,67 @@ internal fun ProjectsHeader(onNewProject: () -> Unit) {
     }
 }
 
-/** 侧栏里一个项目的可折叠分组头:点按展开/收起，右侧加号新建项目内对话，长按打开项目操作菜单。 */
+/** 将一条对话移入指定项目(或移出项目成为独立对话)的弹窗。 */
+@Composable
+internal fun MoveToProjectDialog(
+    projects: List<Project>,
+    currentProjectId: String?,
+    onSelect: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = MikaTheme.colors
+    val isZh = uiLocale().language == "zh"
+    MikaDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (isZh) "移至项目" else "Move to project") },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().clip(NavShape)
+                        .clickable { onSelect(null) }
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(MikaIcons.Chats, null, Modifier.size(16.dp), tint = c.ink2)
+                    Text(
+                        if (isZh) "不归属项目(独立对话)" else "No project (standalone)",
+                        Modifier.weight(1f),
+                        style = MikaType.Body,
+                        color = if (currentProjectId == null) c.accent else c.ink,
+                    )
+                    if (currentProjectId == null) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
+                }
+                projects.forEach { p ->
+                    val active = p.id == currentProjectId
+                    Row(
+                        Modifier.fillMaxWidth().clip(NavShape)
+                            .clickable { onSelect(p.id) }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(MikaIcons.Folder, null, Modifier.size(16.dp), tint = if (active) c.accent else c.ink2)
+                        Text(
+                            p.name,
+                            Modifier.weight(1f),
+                            style = MikaType.Body,
+                            color = if (active) c.accent else c.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (active) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** 侧栏里一个项目的可折叠分组头:点按展开/收起，右侧加号新建项目内对话，长按打开项目操作菜单。
+ * 折叠着但项目内有任务在跑时,图标旁亮一颗小圆点,提醒里有活在后台跑。 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ProjectGroupHeader(
@@ -84,6 +164,7 @@ internal fun ProjectGroupHeader(
     onToggle: () -> Unit,
     onNewChat: () -> Unit,
     onActions: (Rect) -> Unit,
+    hasRunning: Boolean = false,
 ) {
     val c = MikaTheme.colors
     val haptic = LocalHapticFeedback.current
@@ -108,6 +189,9 @@ internal fun ProjectGroupHeader(
             tint = c.ink3,
         )
         Icon(MikaIcons.Folder, null, Modifier.size(15.dp), tint = c.ink2)
+        if (collapsed && hasRunning) {
+            Box(Modifier.size(7.dp).background(c.accent, CircleShape).testTag("project-running-dot"))
+        }
         Text(project.name, Modifier.weight(1f), style = ConversationTitle, color = c.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (count > 0) Text("$count", style = MikaType.Hint, color = c.ink3, maxLines = 1, softWrap = false)
         Box(

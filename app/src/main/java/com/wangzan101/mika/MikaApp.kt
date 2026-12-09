@@ -390,6 +390,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                 val imports = com.wangzan101.mika.task.DeviceImportStore.get(app)
                 imports.removeWorkspace(WorkspaceKey.Project(pid).wire)
                 ids.forEach(imports::removeConversation)
+                ids.forEach { runCatching { wechat.store.onConversationDeleted(it) } }
                 projectEnv.delete(pid)
             },
         )
@@ -422,7 +423,10 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                 SandboxDirs(app).deleteWorkspace(WorkspaceKey.Conversation(id))
             },
             isSharedWorkspace = { id -> workspaceResolver.isShared(id) },
-            onDeleted = { id -> com.wangzan101.mika.task.DeviceImportStore.get(app).removeConversation(id) },
+            onDeleted = { id ->
+                com.wangzan101.mika.task.DeviceImportStore.get(app).removeConversation(id)
+                runCatching { wechat.store.onConversationDeleted(id) }
+            },
         )
     }
 
@@ -717,39 +721,9 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
                 projectDeleter.delete(pid)
             },
             workspaceResolver = workspaceResolver,
-            // 聊天走前台:和通话共用这条会话的前台与账本;没配思考模型时为 null,发出去会引导去设置
-            desk = com.wangzan101.mika.chat.ui.DeskChatDeps(
-                desk = { id -> desks.desk(id) },
-                executor = { id, words -> desks.executor(id, words) },
-                brain = { id, mainOverride ->
-                    com.wangzan101.mika.frontdesk.deskModel(app,
-                        com.wangzan101.mika.core.model.ModelSession.of(id), mainOverride,
-                        conversations.runReasoningEffort(id))?.let { model ->
-                        com.wangzan101.mika.core.frontdesk.LlmBrain(
-                            model,
-                            com.wangzan101.mika.core.frontdesk.DeskPrompt.user(
-                                spoken = false, persona = com.wangzan101.mika.frontdesk.deskPersona(app),
-                                toolIndex = com.wangzan101.mika.core.assembly.DeskToolIndex.text,
-                            ),
-                            com.wangzan101.mika.core.frontdesk.DeskTools.specs(com.wangzan101.mika.core.frontdesk.DeskToolSet.User)
-                                .map(com.wangzan101.mika.core.frontdesk.LlmBrain::toolSpec),
-                            background = desks.background(id),
-                            log = { MikaLog.w("MikaDesk", it) },
-                        )
-                    }
-                },
-                // 前台接的新对话不经任务那边起标题,这里按第一句话起一次;轻量模型在前,主模型兜底,用量记在这条对话上
-                title = { id, first ->
-                    kotlinx.coroutines.withContext(conversations.meter(id)) {
-                        com.wangzan101.mika.chat.ConversationTitler.ensure(conversations, id, first, {
-                            val session = com.wangzan101.mika.core.model.ModelSession.of(id)
-                            val models = tasks.modelSnapshot(session = session, context = this@MikaApp,
-                                mainOverride = conversations.settings(id).main)
-                            listOfNotNull(models.oneShotLight, models.oneShotMain)
-                        }, language = AppLanguage.resolved(this@MikaApp).tag)
-                    }
-                },
-            ),
+            // 聊天页采用单线直连模式(无前台派单层):发消息直接在本对话执行、中途发消息原生硬插话纠偏、不裂出隐藏子对话;
+            // 语音通话仍保留各自独立的 app.desks 通道,历史前台记录照常可读可删。
+            desk = null,
         )
     }
 

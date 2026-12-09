@@ -5,6 +5,7 @@ import com.wangzan101.mika.core.cap.wechat.WechatAccount
 import com.wangzan101.mika.settings.KeyCipher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -453,6 +454,69 @@ class WechatStoreTest {
         assertEquals(peer, store.boundOwnerPeer())
         store.setEnabled(false)
         assertEquals(null, store.boundOwnerPeer())
+    }
+
+    @Test fun setOwnerThreadRoutesWechatToTargetConversationAndClearsOnDelete() {
+        val dir = tmp.newFolder()
+        val store = boundStore(dir)
+        val account = store.account()!!
+        assertTrue(store.setOwnerThread("parent-daily"))
+        assertEquals("parent-daily", store.ownerThreadId())
+        val peer = store.messagePeer(account, "ctx-1")
+        assertEquals("parent-daily", peer?.threadId)
+        assertTrue(store.accepts(peer!!, account))
+        // 重新打开后绑定依然持久化生效
+        val reopened = WechatStore(dir, cipher)
+        assertEquals("parent-daily", reopened.ownerThreadId())
+        // 目标对话被删后自动解绑,避免写入墓碑对话
+        reopened.onConversationDeleted("parent-daily")
+        assertEquals(null, reopened.ownerThreadId())
+    }
+
+    /** 改绑到新目标对话:机主的挂起消息与来源登记同步迁移,ownerThread 流跟着更新。 */
+    @Test fun setOwnerThreadMigratesPendingAndUpdatesOwnerThreadFlow() {
+        val dir = File.createTempFile("wechat-owner-migrate", ".tmp")
+        dir.delete(); dir.mkdirs()
+        val cipher = object : KeyCipher {
+            override fun encrypt(plain: ByteArray) = plain
+            override fun decrypt(data: ByteArray) = data
+        }
+        val store = WechatStore(dir, cipher)
+        store.saveAccount(WechatAccount("token", "http://127.0.0.1", "bot", "owner"))
+        store.setEnabled(true)
+        val oldPeer = store.peer("owner")
+        store.messagePeer(store.account()!!, null)
+        store.journal("pending-1", oldPeer, "还没发出的问题")
+        assertEquals(oldPeer.threadId, store.ownerThread.value)
+
+        assertTrue(store.setOwnerThread("parent-daily"))
+
+        assertEquals("parent-daily", store.ownerThread.value)
+        val pending = store.pending()
+        assertEquals(1, pending.size)
+        assertEquals("parent-daily", pending.single().peer.threadId)
+        // 新线程能被接受,挂起消息不会因改绑永久卡住
+        assertTrue(store.accepts(ChannelPeer(WechatChannel.ID, "owner", "parent-daily"), store.account()!!))
+    }
+
+    /** 解绑目标对话:清掉机主的旧挂起消息,ownerThread 流回到空。 */
+    @Test fun setOwnerThreadNullClearsPendingAndOwnerThreadFlow() {
+        val dir = File.createTempFile("wechat-owner-unbind", ".tmp")
+        dir.delete(); dir.mkdirs()
+        val cipher = object : KeyCipher {
+            override fun encrypt(plain: ByteArray) = plain
+            override fun decrypt(data: ByteArray) = data
+        }
+        val store = WechatStore(dir, cipher)
+        store.saveAccount(WechatAccount("token", "http://127.0.0.1", "bot", "owner"))
+        val peer = store.peer("owner")
+        store.messagePeer(store.account()!!, null)
+        store.journal("pending-1", peer, "还没发出的问题")
+
+        assertTrue(store.setOwnerThread(null))
+
+        assertNull(store.ownerThread.value)
+        assertTrue(store.pending().none { it.peer.peerId == "owner" })
     }
 
     private fun boundStore(dir: File) = WechatStore(dir, cipher).apply {

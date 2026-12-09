@@ -6,7 +6,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 
 import com.wangzan101.mika.R
+import com.wangzan101.mika.MikaApp
 import com.wangzan101.mika.export.ExportConversationDialog
+import com.wangzan101.mika.i18n.uiLocale
+import com.wangzan101.mika.task.TriggerRuntime
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
@@ -284,6 +287,7 @@ fun ChatWithDrawer(
     }
     /** 正在改名的那条。 */
     var renaming by remember { mutableStateOf<DrawerConversation?>(null) }
+    var movingToProject by remember { mutableStateOf<DrawerConversation?>(null) }
     var exporting by remember { mutableStateOf<DrawerConversation?>(null) }
     /** 要删的那条和删它会连带什么;确认弹窗开着。 */
     var confirming by remember { mutableStateOf<Pair<DrawerConversation, DeleteImpact>?>(null) }
@@ -313,6 +317,7 @@ fun ChatWithDrawer(
     val menuOpen = acting != null || actingProject != null
     val projects by vm.projects.collectAsState()
     val collapsedProjects by vm.collapsedProjects.collectAsState()
+    val expandedParents by vm.expandedParents.collectAsState()
     val drawerColors = MikaTheme.colors
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(MikaTheme.colors.bg)) {
         // 与参照一致占手机宽度的 85%;窄窗口也至少留 48dp 供点击/左滑收回。
@@ -351,6 +356,7 @@ fun ChatWithDrawer(
                     ui.conversationId, running,
                     stored ?: ChatCopy.title(ui.exchanges),
                     if (running) ChatCopy.subtitle(last, last?.let(vm::livePlace))?.first.orEmpty() else "",
+                    projectId = ui.projectId,
                 )
                 // 搜索候选:标题换成侧栏里显示的样子(去掉附件行、网页说明),和行上看到的一致;再按归档状态筛。
                 // 有没有可搜的对话看全部,不看当前筛选——筛到空的时候搜索框和筛选条还得留着,不然退不回来
@@ -396,13 +402,36 @@ fun ChatWithDrawer(
                     )
                 }
                 // 删掉的对话当场不列,不等后台删完
-                val sections = remember(all, current, others, deleted, projects) {
-                    drawerSections(all.filter { it.id !in deleted }, current, others.filter { it !in deleted }, vm::runningGoal, System.currentTimeMillis(), projects = projects)
+                val mikaApp = context.applicationContext as? MikaApp
+                // 微信徽标实时跟随绑定状态:微信设置里改绑目标对话后,退回侧栏即刻看到新徽标
+                val wechatThreadId = mikaApp?.wechat?.store?.ownerThread?.collectAsState(initial = null)?.value
+                val planThreadIds by produceState<Set<String>>(emptySet(), open, revision) {
+                    value = if (open) withContext(Dispatchers.IO) {
+                        runCatching { TriggerRuntime.list(context).map { it.threadId }.toSet() }.getOrDefault(emptySet())
+                    } else emptySet()
+                }
+                val isZh = uiLocale().language == "zh"
+                val sections = remember(all, current, others, deleted, projects, wechatThreadId, planThreadIds, isZh) {
+                    drawerSections(
+                        all.filter { it.id !in deleted },
+                        current,
+                        others.filter { it !in deleted },
+                        vm::runningGoal,
+                        System.currentTimeMillis(),
+                        projects = projects,
+                        wechatThreadId = wechatThreadId,
+                        planThreadIds = planThreadIds,
+                        parentResolver = vm::deskParentOf,
+                        wechatBadge = if (isZh) "微信" else "WeChat",
+                        planBadge = if (isZh) "计划" else "Plan",
+                    )
                 }
                 // 归档视图里的行:按归档时间倒序,最近收起来的在前;副标题写清所属项目和归档了多久
                 val archivedRows = remember(all, current, deleted, runningIds, projectNames) {
                     val now = System.currentTimeMillis()
-                    all.filter { it.id !in deleted && it.archivedAt != null }
+                    // 父对话已归档的子对话不再散出碎片行,整组随父对话一起收进归档
+                    val archivedIds = all.filter { it.archivedAt != null }.mapTo(mutableSetOf()) { it.id }
+                    all.filter { it.id !in deleted && it.archivedAt != null && it.deskParentId?.let { p -> p in archivedIds } != true }
                         .sortedByDescending { it.archivedAt }
                         .map { s ->
                             drawerEntry(
@@ -414,8 +443,8 @@ fun ChatWithDrawer(
                         }
                 }
                 // 能勾的就是此刻列在侧栏里的对话;别处删了、列表变了,勾选里已经不存在的当场去掉。归档视图里换成归档的对话
-                val selectableIds = remember(sections, archivedRows, archivedView) {
-                    drawerSelectableIds(sections, archivedRows, archivedView)
+                val selectableIds = remember(sections, archivedRows, archivedView, expandedParents) {
+                    drawerSelectableIds(sections, archivedRows, archivedView, expandedParents)
                 }
                 LaunchedEffect(selectableIds) { selected = selected intersect selectableIds }
                 // 普通侧栏和归档视图之间换,勾选不带过去
@@ -461,6 +490,8 @@ fun ChatWithDrawer(
                                 id == null -> Unit
                                 item.target != null -> vm.openConversationAt(id, item.target)
                                 id == ui.conversationId -> Unit
+                                // 搜索只命中子对话标题(target 为 null)时也要直达子对话,不重定向回父对话
+                                item.isChild || item.deskParentId != null -> vm.openChildConversation(id)
                                 item.running -> vm.switchTo(id)
                                 else -> vm.openConversation(id)
                             }
@@ -521,6 +552,8 @@ fun ChatWithDrawer(
                     onNewProject = { creatingProject = true },
                     onNewInProject = { pid -> close { vm.newConversation(pid); onRegularChat() } },
                     onProjectActions = { project, bounds -> actingProject = project to bounds },
+                    expandedParents = expandedParents,
+                    onToggleParentExpanded = vm::toggleParentExpanded,
                 )
             },
             sideContent = if (screenDocked) ({
@@ -613,6 +646,7 @@ fun ChatWithDrawer(
                 onDelete = { closeMenu { confirming = item to vm.deleteImpact(id) } },
                 onSelect = { closeMenu { archiveUndo = null; selecting = true; selected = setOf(id) } },
                 onDismiss = { closeMenu() },
+                onMoveToProject = if (projects.isNotEmpty() && !item.isChild) ({ closeMenu { movingToProject = item } }) else null,
             )
         }
         actingProject?.let { (project, bounds) ->
@@ -685,6 +719,17 @@ fun ChatWithDrawer(
             onDismiss = { renaming = null },
         )
     }
+    movingToProject?.let { item ->
+        MoveToProjectDialog(
+            projects = projects,
+            currentProjectId = item.projectId,
+            onSelect = { targetProjectId ->
+                movingToProject = null
+                item.id?.let { vm.moveConversationToProject(it, targetProjectId) }
+            },
+            onDismiss = { movingToProject = null },
+        )
+    }
     confirming?.let { (item, impact) ->
         DeleteConversationDialog(
             item.title, impact,
@@ -698,11 +743,18 @@ fun ChatWithDrawer(
     confirmingMany?.let { ids ->
         // 弹窗里要写几条任务会停、几条定时任务保留;打开时算一次就够
         val impacts = remember(ids) { ids.map(vm::deleteImpact) }
+        // 级联子对话计数:父子同时勾中时子对话已计入 count,不重复计入 deletedChildren
+        val deletedChildren = remember(ids, impacts) {
+            val idSet = ids.toSet()
+            (impacts.sumOf { it.deletedChildren } -
+                ids.count { vm.deskParentOf(it)?.let { p -> p in idSet } == true }).coerceAtLeast(0)
+        }
         DeleteManyConversationsDialog(
             count = ids.size,
             runningTasks = impacts.count { it.runningTask },
             schedules = impacts.sumOf { it.schedules },
             keptChildren = impacts.sumOf { it.keptChildren },
+            deletedChildren = deletedChildren,
             onConfirm = {
                 confirmingMany = null
                 selecting = false

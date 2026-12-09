@@ -22,8 +22,8 @@ import kotlin.coroutines.EmptyCoroutineContext
 class ProjectDeleterTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    /** 删项目不连带删项目里前台对话派活开的子对话(它们留着、回到列表里):影响里照实数出来,同一个子对话不重复数。 */
-    @Test fun impactCountsDeskChildrenThatAreKept() = runTest {
+    /** 删项目级联删除项目里前台对话派活开的全部隐藏子对话,彻底消除删后蹦出幽灵对话。 */
+    @Test fun impactAndDeleteCascadeDeskChildren() = runTest {
         val projects = ProjectStore(tmp.newFolder("projects"))
         val conversations = ConversationStore(tmp.newFolder("chats"))
         val p1 = projects.create("科研").getOrThrow()
@@ -42,9 +42,10 @@ class ProjectDeleterTest {
             cancelTasks = {}, schedulesOf = { emptyList() }, deleteProjectWorkspace = {},
             stopWaitMs = 5_000, io = EmptyCoroutineContext, onDeleted = { _, _ -> },
         )
-        assertEquals(ProjectDeleteImpact(conversations = 2, runningTasks = 0, schedules = 0, keptChildren = 2), deleter.impact(p1.id))
+        assertEquals(ProjectDeleteImpact(conversations = 4, runningTasks = 0, schedules = 0, keptChildren = 0), deleter.impact(p1.id))
         deleter.delete(p1.id)
-        assertEquals(setOf("k1", "k2"), conversations.list(includeArchived = true).map { it.id }.toSet())
+        assertEquals(emptySet<String>(), conversations.list(includeArchived = true).map { it.id }.toSet())
+        assertEquals(emptySet<String>(), conversations.listWithDeskChildren(includeArchived = true).map { it.id }.toSet())
     }
 
     @Test fun impactAndDeleteStopActiveMembersDeleteHistoryAndRemoveProjectWorkspace() = runTest {

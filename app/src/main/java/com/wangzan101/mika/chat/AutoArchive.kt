@@ -19,6 +19,8 @@ object AutoArchive {
     fun candidates(all: List<ConversationSummary>, cutoff: Long, keep: Set<String> = emptySet()): List<String> =
         all.asSequence()
             .filter { it.archivedAt == null && it.pinnedAt == null }
+            // 子对话不单独触发自动归档:随父对话一起进归档,不拆散父子
+            .filter { it.deskParentId == null }
             .filter { it.updatedAt < cutoff }
             .filter { it.restoredAt == null || it.restoredAt < cutoff }
             .filter { it.id !in keep }

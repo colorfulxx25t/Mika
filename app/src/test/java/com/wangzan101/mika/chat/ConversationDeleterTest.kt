@@ -51,18 +51,37 @@ class ConversationDeleterTest {
         assertEquals(DeleteImpact(runningTask = false, schedules = 0), d.impact("c"))
     }
 
-    /** 前台对话派活开的子对话删它时留着(回到列表里):影响里照实数出来,确认框才不说成「都会删掉」。 */
-    @Test fun impactCountsDeskChildrenThatAreKept() = runTest {
+    /** 删父对话时级联停掉并清理全部派活子对话,绝不遗留幽灵子对话回列表。 */
+    @Test fun deleteCascadesDeskChildren() = runTest {
         val store = store()
         store.append("c1", Turn("订明早的票", "订好了", "succeeded"))
         store.append("c2", Turn("查车次", "查到了", "succeeded"))
         store.setDeskParent("c1", "a")
         store.setDeskParent("c2", "a")
         val d = deleter(store)
-        assertEquals(DeleteImpact(runningTask = false, schedules = 2, keptChildren = 2), d.impact("a"))
+        assertEquals(DeleteImpact(runningTask = false, schedules = 2, keptChildren = 0, deletedChildren = 2), d.impact("a"))
         assertEquals(0, d.impact("b").keptChildren)
+        assertEquals(0, d.impact("b").deletedChildren)
         d.delete("a")
-        assertEquals(setOf("b", "c1", "c2"), store.list().map { it.id }.toSet())
+        assertEquals(setOf("b"), store.list().map { it.id }.toSet())
+        assertEquals(setOf("b"), store.listWithDeskChildren().map { it.id }.toSet())
+    }
+
+    /** 级联删除后父对话和全部子对话的记录、工作区都清零,不遗留孤儿子对话。 */
+    @Test fun cascadeDeleteClearsParentAndAllChildren() = runTest {
+        val store = store()
+        store.append("c1", Turn("子一", "好了", "succeeded"))
+        store.append("c2", Turn("子二", "好了", "succeeded"))
+        store.setDeskParent("c1", "a")
+        store.setDeskParent("c2", "a")
+        val d = deleter(store)
+        d.delete("a")
+        assertEquals(setOf("b"), store.list().map { it.id }.toSet())
+        assertEquals(setOf("b"), store.listWithDeskChildren().map { it.id }.toSet())
+        assertEquals(setOf("b"), workspaces)
+        assertNull(store.title("a"))
+        assertNull(store.title("c1"))
+        assertNull(store.title("c2"))
     }
 
     /** 没有任务在跑:删它的工作区和记录,保留定时任务;别的对话不动;不去停任务。 */

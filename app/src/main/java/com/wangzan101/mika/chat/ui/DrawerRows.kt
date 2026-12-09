@@ -16,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.mutableStateOf
 import com.wangzan101.mika.chat.DeleteImpact
 import com.wangzan101.mika.i18n.trPlural
+import com.wangzan101.mika.i18n.uiLocale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,6 +86,10 @@ internal fun ConversationEntry(
     showArchivedMark: Boolean = true,
     /** 非项目分组列表(进行中/搜索/归档)里把所属项目用小文件夹标出来。 */
     showProjectMark: Boolean = false,
+    /** 父对话是否已展开显示下级子对话。 */
+    expanded: Boolean = false,
+    /** 点击父对话右侧的子对话折叠/展开胶囊时的回调。 */
+    onToggleExpand: (() -> Unit)? = null,
 ) {
     val c = MikaTheme.colors
     val deletable = item.id != null
@@ -90,8 +98,22 @@ internal fun ConversationEntry(
     // 这一行在窗口里的位置和大小(不裁掉滚出列表的部分),菜单照它摆出抬起的那一行;只在回调里读,不引起重组
     val bounds = remember { mutableStateOf(Rect.Zero) }
     val row: @Composable () -> Unit = {
+        val outerPad = if (item.isChild) {
+            Modifier.padding(start = 26.dp, end = 12.dp)
+                .drawBehind {
+                    val lineX = (-10).dp.toPx()
+                    drawLine(
+                        color = if (item.running) c.accent else c.hair,
+                        start = Offset(lineX, 0f),
+                        end = Offset(lineX, size.height),
+                        strokeWidth = 1.5.dp.toPx(),
+                    )
+                }
+        } else {
+            Modifier.padding(horizontal = 12.dp)
+        }
         Column(
-            Modifier.padding(horizontal = 12.dp).fillMaxWidth()
+            outerPad.fillMaxWidth()
                 .onGloballyPositioned { bounds.value = Rect(it.positionInWindow(), it.size.toSize()) }
                 // 侧滑时前景必须遮住归档底层，不能让按钮透过标题和时间。
                 .background(c.bg, NavShape)
@@ -113,13 +135,38 @@ internal fun ConversationEntry(
                         else -> Modifier.clickable(enabled = item.enabled, onClick = { onOpen(item) })
                     },
                 )
-                .testTag("conversation-row")
+                .testTag(if (item.isChild) "conversation-child-row" else "conversation-row")
                 .alpha(if (item.enabled || selectable) 1f else 0.45f)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = if (item.isChild) 7.dp else 10.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (selectable) SelectMark(selected)
                 Box(Modifier.weight(1f)) { ConversationRowContent(item, terms, showArchivedMark, showProjectMark) }
+                if (!selecting && !item.isChild && item.children.isNotEmpty() && onToggleExpand != null) {
+                    val anyChildRunning = item.children.any { it.running }
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(MikaRadius.BubbleTail))
+                            .background(if (anyChildRunning) c.accentSoft else c.fill)
+                            .clickable(role = Role.Button, onClick = onToggleExpand)
+                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                            .testTag("conversation-expand-children"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Icon(
+                            MikaIcons.Chevron, null,
+                            Modifier.size(10.dp).rotate(if (expanded) 90f else 0f),
+                            tint = if (anyChildRunning) c.accent else c.ink3,
+                        )
+                        Text(
+                            "${item.children.size}",
+                            style = ConversationTag,
+                            color = if (anyChildRunning) c.accent else c.ink2,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }
@@ -159,13 +206,38 @@ internal fun ConversationRowContent(
             if (showProjectMark && item.projectId != null && !showProjectName) Icon(MikaIcons.Folder, stringResource(R.string.chat_project_shared), Modifier.size(14.dp).testTag("conversation-project"), tint = c.ink3)
             if (item.branch) Icon(MikaIcons.Route, stringResource(R.string.chat_branch_origin), Modifier.size(14.dp).testTag("conversation-branch"), tint = c.ink3)
             if (item.archived && showArchivedMark) Icon(MikaIcons.Archive, stringResource(R.string.drawer_archived), Modifier.size(14.dp).testTag("conversation-archived"), tint = c.ink3)
-            Text(title, Modifier.weight(1f, fill = item.site == null), style = if (item.current) ConversationTitleCurrent else ConversationTitle, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (item.site != null) {
+            // 标题、徽标、站点标签同占一个 weight(1f) 的内层 Row:短标题时徽标紧跟标题,
+            // 长标题时吃满徽标左侧全部宽度;时间始终靠最右,不再被徽标后的占位 Box 砍半
+            Row(
+                Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
                 Text(
-                    PageAskCopy.WEB, Modifier.background(c.accentSoft, RoundedCornerShape(MikaRadius.BubbleTail)).padding(horizontal = 6.dp).testTag("conversation-web"),
-                    style = ConversationTag, color = c.accent, maxLines = 1,
+                    title,
+                    Modifier.weight(1f, fill = false),
+                    style = when {
+                        item.isChild -> ConversationTime
+                        item.current -> ConversationTitleCurrent
+                        else -> ConversationTitle
+                    },
+                    color = if (item.isChild && !item.current) c.ink2 else c.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Box(Modifier.weight(1f))
+                if (item.badge != null) {
+                    Text(
+                        item.badge,
+                        Modifier.background(c.accentSoft, RoundedCornerShape(MikaRadius.BubbleTail)).padding(horizontal = 6.dp).testTag("conversation-badge"),
+                        style = ConversationTag, color = c.accent, maxLines = 1,
+                    )
+                }
+                if (item.site != null) {
+                    Text(
+                        PageAskCopy.WEB, Modifier.background(c.accentSoft, RoundedCornerShape(MikaRadius.BubbleTail)).padding(horizontal = 6.dp).testTag("conversation-web"),
+                        style = ConversationTag, color = c.accent, maxLines = 1,
+                    )
+                }
             }
             if (item.time.isNotEmpty()) {
                 Text(item.time, Modifier.padding(start = 5.dp).testTag("conversation-time"), style = ConversationTime, color = c.ink3, maxLines = 1, softWrap = false)
@@ -231,11 +303,13 @@ internal fun RenameConversationDialog(title: String, onSave: (String) -> Unit, o
  */
 @Composable
 internal fun DeleteConversationDialog(title: String, impact: DeleteImpact, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val isZh = uiLocale().language == "zh"
     val body = listOfNotNull(
         stringResource(R.string.drawer_delete_body, title),
         if (impact.runningTask) stringResource(R.string.drawer_delete_running) else null,
         if (impact.schedules > 0) trPlural(R.plurals.drawer_delete_schedules, impact.schedules) else null,
         if (impact.keptChildren > 0) trPlural(R.plurals.drawer_delete_children, impact.keptChildren, impact.keptChildren) else null,
+        if (impact.deletedChildren > 0) deleteChildrenNotice(impact.deletedChildren, isZh) else null,
     ).joinToString("\n")
     MikaDialog(
         onDismissRequest = onDismiss,
@@ -250,6 +324,13 @@ internal fun DeleteConversationDialog(title: String, impact: DeleteImpact, onCon
     )
 }
 
+/** 删除确认里「会一并删掉几条子对话」的提示;中文不区分单复数,英文区分。 */
+private fun deleteChildrenNotice(count: Int, isZh: Boolean): String = when {
+    isZh -> "将同时删除 $count 条下级子对话。"
+    count == 1 -> "Will also delete 1 child chat."
+    else -> "Will also delete $count child chats."
+}
+
 /**
  * 批量删对话前的确认:写明将删除几个对话;其中有任务在跑的会停掉,绑着定时任务的写明计划会保留。
  * 和单条删除的确认一样:右边红字「删除」,左边「取消」。
@@ -259,12 +340,15 @@ internal fun DeleteManyConversationsDialog(
     count: Int, runningTasks: Int, schedules: Int,
     onConfirm: () -> Unit, onDismiss: () -> Unit,
     keptChildren: Int = 0,
+    deletedChildren: Int = 0,
 ) {
+    val isZh = uiLocale().language == "zh"
     val body = listOfNotNull(
         trPlural(R.plurals.drawer_delete_many_body, count, count),
         if (runningTasks > 0) trPlural(R.plurals.drawer_delete_many_running, runningTasks, runningTasks) else null,
         if (schedules > 0) trPlural(R.plurals.drawer_delete_many_schedules, schedules, schedules) else null,
         if (keptChildren > 0) trPlural(R.plurals.drawer_delete_many_children, keptChildren, keptChildren) else null,
+        if (deletedChildren > 0) deleteChildrenNotice(deletedChildren, isZh) else null,
     ).joinToString("\n")
     MikaDialog(
         onDismissRequest = onDismiss,

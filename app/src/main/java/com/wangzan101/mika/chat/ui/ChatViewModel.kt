@@ -216,6 +216,16 @@ class ChatViewModel(
         _collapsedProjects.update { if (projectId in it) it - projectId else it + projectId }
     }
 
+    /** 侧栏里已展开查看下级子对话的父对话编号集合(默认收起)。 */
+    private val _expandedParents = MutableStateFlow<Set<String>>(emptySet())
+    val expandedParents: StateFlow<Set<String>> = _expandedParents.asStateFlow()
+
+    fun toggleParentExpanded(parentId: String) {
+        _expandedParents.update { if (parentId in it) it - parentId else it + parentId }
+    }
+
+    fun deskParentOf(conversationId: String): String? = runCatching { store.deskParent(conversationId) }.getOrNull()
+
     /** 用户在对话页上关掉留在后台的那一页。 */
     fun closeKeptPage() = closeKept()
 
@@ -459,6 +469,8 @@ class ChatViewModel(
     fun projectDeleteImpact(projectId: String): ProjectDeleteImpact = chats.projectDeleteImpact(projectId)
     fun deleteProject(projectId: String) = chats.deleteProject(projectId)
     fun openConversation(id: String) = chats.openConversation(id)
+    fun openChildConversation(childId: String) = chats.openChildConversation(childId)
+    fun moveConversationToProject(conversationId: String, projectId: String?) = chats.moveConversationToProject(conversationId, projectId)
     fun newConversation(projectId: String? = null) = chats.newConversation(projectId)
     fun currentRunning(): Boolean = chats.currentRunning()
     fun deleteImpact(id: String): DeleteImpact = chats.deleteImpact(id)

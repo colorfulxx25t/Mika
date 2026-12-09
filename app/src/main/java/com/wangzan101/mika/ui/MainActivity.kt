@@ -1062,7 +1062,8 @@ private fun MikaRoot(
             SourceScreen(vm, back)
         }
         Route.Plans -> com.wangzan101.mika.ui.components.PlainListTheme { PlansScreen(context, onBack = back, onOpenConversation = {
-            app.chat.openConversation(it)
+            // 计划页直达对应对话:子对话(计划执行详情)也要能直接打开,不重定向回父对话
+            app.chat.openChildConversation(it)
             nav.reset()
         }) }
         Route.Teach -> TeachScreen(
@@ -1089,7 +1090,7 @@ private fun MikaRoot(
                 vm = app.chat,
                 check = check,
                 reduceMotion = MikaTheme.reduceMotion,
-                conversations = { ConversationStore.shared(context).list(includeArchived = true) },
+                conversations = { ConversationStore.shared(context).listWithDeskChildren(includeArchived = true) },
                 conversationChanges = ConversationStore.shared(context).changes,
                 conversationTitle = { ConversationStore.shared(context).title(it) },
                 search = ConversationStore.shared(context).search,

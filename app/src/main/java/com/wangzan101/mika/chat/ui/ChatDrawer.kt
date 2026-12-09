@@ -116,6 +116,8 @@ fun ChatDrawer(
     onNewProject: () -> Unit = {},
     onNewInProject: (String) -> Unit = {},
     onProjectActions: (Project, Rect) -> Unit = { _, _ -> },
+    expandedParents: Set<String> = emptySet(),
+    onToggleParentExpanded: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     containerColor: Color = MikaTheme.colors.bg,
     permanent: Boolean = false,
@@ -124,8 +126,8 @@ fun ChatDrawer(
 ) {
     val c = MikaTheme.colors
     // 能勾的就是此刻列在侧栏里、已经存过的对话(还没存过的当前草稿没有编号,删不了);归档视图里是归档的那些
-    val selectableIds = remember(sections, archived, archivedView) {
-        drawerSelectableIds(sections, archived, archivedView)
+    val selectableIds = remember(sections, archived, archivedView, expandedParents) {
+        drawerSelectableIds(sections, archived, archivedView, expandedParents)
     }
     val selectedCount = selected.count { it in selectableIds }
     val allSelected = selectableIds.isNotEmpty() && selectedCount == selectableIds.size
@@ -223,12 +225,35 @@ fun ChatDrawer(
                         if (sections.running.isNotEmpty()) {
                             // 「进行中」这一段的右边进「后台屏」页:看每个在跑的任务正在用哪个 App、实时画面
                             item("h-running") { RunningLabel(onScreens) }
-                            items(sections.running, key = { "r-${it.id}" }) {
-                                ConversationEntry(it, onOpen, onActions, selecting = selecting, selected = it.id in selected, onToggleSelect = onToggleSelect, showProjectMark = true)
+                            sections.running.forEach { parent ->
+                                val pid = parent.id
+                                val isExpanded = pid != null && pid in expandedParents
+                                item(key = "r-${pid ?: parent.title}") {
+                                    ConversationEntry(
+                                        parent, onOpen, onActions, selecting = selecting, selected = pid in selected,
+                                        onToggleSelect = onToggleSelect, showProjectMark = true,
+                                        expanded = isExpanded,
+                                        onToggleExpand = pid?.let { id -> { onToggleParentExpanded(id) } },
+                                    )
+                                }
+                                if (isExpanded && parent.children.isNotEmpty()) {
+                                    items(parent.children, key = { "r-child-${pid}-${it.id}" }) { child ->
+                                        ConversationEntry(
+                                            child, onOpen, onActions, selecting = selecting, selected = child.id in selected,
+                                            onToggleSelect = onToggleSelect,
+                                        )
+                                    }
+                                }
                             }
                         }
                         if (showProjectsSection) {
-                            item("h-projects") { ProjectsHeader(onNewProject = onNewProject) }
+                            item("h-projects") {
+                                ProjectsHeader(
+                                    onNewProject = onNewProject,
+                                    hasRunning = sections.hasProjectRunning && sections.running.isEmpty(),
+                                    onScreens = onScreens,
+                                )
+                            }
                             sections.projects.forEach { group ->
                                 val collapsed = group.project.id in collapsedProjects
                                 item("proj-h-${group.project.id}") {
@@ -236,6 +261,7 @@ fun ChatDrawer(
                                         project = group.project,
                                         count = group.rows.size,
                                         collapsed = collapsed,
+                                        hasRunning = group.rows.any { it.running },
                                         onToggle = { onToggleProject(group.project.id) },
                                         onNewChat = { onNewInProject(group.project.id) },
                                         onActions = { bounds -> onProjectActions(group.project, bounds) },
@@ -251,11 +277,25 @@ fun ChatDrawer(
                                             )
                                         }
                                     } else {
-                                        items(group.rows, key = { "proj-${group.project.id}-${it.id}" }) {
-                                            ConversationEntry(
-                                                it, onOpen, onActions, selecting = selecting, selected = it.id in selected,
-                                                onToggleSelect = onToggleSelect,
-                                            )
+                                        group.rows.forEach { parent ->
+                                            val pid = parent.id
+                                            val isExpanded = pid != null && pid in expandedParents
+                                            item(key = "proj-${group.project.id}-${pid ?: parent.title}") {
+                                                ConversationEntry(
+                                                    parent, onOpen, onActions, selecting = selecting, selected = pid in selected,
+                                                    onToggleSelect = onToggleSelect,
+                                                    expanded = isExpanded,
+                                                    onToggleExpand = pid?.let { id -> { onToggleParentExpanded(id) } },
+                                                )
+                                            }
+                                            if (isExpanded && parent.children.isNotEmpty()) {
+                                                items(parent.children, key = { "proj-child-${group.project.id}-${pid}-${it.id}" }) { child ->
+                                                    ConversationEntry(
+                                                        child, onOpen, onActions, selecting = selecting, selected = child.id in selected,
+                                                        onToggleSelect = onToggleSelect,
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -263,20 +303,48 @@ fun ChatDrawer(
                         }
                         if (sections.pinned.isNotEmpty()) {
                             item("h-pinned") { SectionLabel(stringResource(R.string.drawer_pinned)) }
-                            items(sections.pinned, key = { "p-${it.id}" }) {
-                                ConversationEntry(
-                                    it, onOpen, onActions, selecting = selecting, selected = it.id in selected,
-                                    onToggleSelect = onToggleSelect,
-                                )
+                            sections.pinned.forEach { parent ->
+                                val pid = parent.id
+                                val isExpanded = pid != null && pid in expandedParents
+                                item(key = "p-${pid}") {
+                                    ConversationEntry(
+                                        parent, onOpen, onActions, selecting = selecting, selected = pid in selected,
+                                        onToggleSelect = onToggleSelect,
+                                        expanded = isExpanded,
+                                        onToggleExpand = pid?.let { id -> { onToggleParentExpanded(id) } },
+                                    )
+                                }
+                                if (isExpanded && parent.children.isNotEmpty()) {
+                                    items(parent.children, key = { "p-child-${pid}-${it.id}" }) { child ->
+                                        ConversationEntry(
+                                            child, onOpen, onActions, selecting = selecting, selected = child.id in selected,
+                                            onToggleSelect = onToggleSelect,
+                                        )
+                                    }
+                                }
                             }
                         }
                         if (sections.recent.isNotEmpty()) {
                             item("h-recent") { SectionLabel(stringResource(R.string.drawer_recent)) }
-                            items(sections.recent, key = { "c-${it.id}" }) {
-                                ConversationEntry(
-                                    it, onOpen, onActions, selecting = selecting, selected = it.id in selected,
-                                    onToggleSelect = onToggleSelect,
-                                )
+                            sections.recent.forEach { parent ->
+                                val pid = parent.id
+                                val isExpanded = pid != null && pid in expandedParents
+                                item(key = "c-${pid}") {
+                                    ConversationEntry(
+                                        parent, onOpen, onActions, selecting = selecting, selected = pid in selected,
+                                        onToggleSelect = onToggleSelect,
+                                        expanded = isExpanded,
+                                        onToggleExpand = pid?.let { id -> { onToggleParentExpanded(id) } },
+                                    )
+                                }
+                                if (isExpanded && parent.children.isNotEmpty()) {
+                                    items(parent.children, key = { "c-child-${pid}-${it.id}" }) { child ->
+                                        ConversationEntry(
+                                            child, onOpen, onActions, selecting = selecting, selected = child.id in selected,
+                                            onToggleSelect = onToggleSelect,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

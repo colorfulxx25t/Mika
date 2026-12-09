@@ -238,4 +238,55 @@ class AutoArchiveTest {
         assertNull(store.archivedAt("old"))
         assertNotNull(ConversationStore(dir).list().singleOrNull { it.id == "old" })
     }
+
+    /** 子对话不单独触发自动归档:候选里直接排除,不拆散父子。 */
+    @Test fun candidatesSkipChildChats() {
+        val now = 1_000_000_000_000L
+        val cutoff = AutoArchive.cutoff(30, now)
+        val all = listOf(
+            ConversationSummary("parent", "父对话", updatedAt = cutoff - 1),
+            ConversationSummary("kid", "子对话", updatedAt = cutoff - 1, deskParentId = "parent"),
+        )
+        assertEquals(listOf("parent"), AutoArchive.candidates(all, cutoff))
+    }
+
+    /** 父对话过期归档时,尚未归档的子对话一并跟着进归档(返回值仍只计顶层)。 */
+    @Test fun runArchivesParentTogetherWithChildren() {
+        val dir = tmp.newFolder()
+        val store = ConversationStore(dir)
+        val now = System.currentTimeMillis()
+        store.append("parent", Turn("父对话", "好", "succeeded", atMs = now - 40 * day))
+        store.append("kid", Turn("子对话", "好", "succeeded", atMs = now - 40 * day))
+        store.setDeskParent("kid", "parent")
+        listOf("parent", "kid").forEach { File(dir, "$it.json").setLastModified(now - 40 * day) }
+
+        assertEquals(1, AutoArchive.run(store, days = 30, now = now))
+        assertEquals(now, store.archivedAt("parent"))
+        assertEquals(now, store.archivedAt("kid"))
+    }
+
+    /** 子对话正在跑时暂缓归档它的父对话:父子不拆散。 */
+    @Test fun runningChildDefersParentArchive() {
+        val dir = tmp.newFolder()
+        val store = ConversationStore(dir)
+        val now = System.currentTimeMillis()
+        store.append("parent", Turn("父对话", "好", "succeeded", atMs = now - 40 * day))
+        store.append("kid", Turn("子对话", "好", "succeeded", atMs = now - 40 * day))
+        store.setDeskParent("kid", "parent")
+        listOf("parent", "kid").forEach { File(dir, "$it.json").setLastModified(now - 40 * day) }
+
+        val active = mutableListOf("kid")
+        assertEquals(
+            0,
+            AutoArchive.run(store, days = 30, running = active.toList(), now = now, isRunning = { it in active }),
+        )
+        assertNull(store.archivedAt("parent"))
+        assertNull(store.archivedAt("kid"))
+
+        // 子对话跑完后下一次才收走,父子一起归档
+        active.clear()
+        assertEquals(1, AutoArchive.run(store, days = 30, now = now, isRunning = { it in active }))
+        assertEquals(now, store.archivedAt("parent"))
+        assertEquals(now, store.archivedAt("kid"))
+    }
 }

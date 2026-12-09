@@ -164,6 +164,23 @@ class ConversationStore(
     fun list(includeArchived: Boolean = false): List<ConversationSummary> =
         listPage(0, Int.MAX_VALUE, includeArchived = includeArchived)
 
+    /** 侧栏树形视图用:包含前台派活和定时计划挂在父对话下的子对话(附带 [ConversationSummary.deskParentId])。 */
+    fun listWithDeskChildren(includeArchived: Boolean = false): List<ConversationSummary> {
+        ensureIndex()
+        synchronized(this) {
+            val idx = metas!!
+            return idx.entries.filter { it.value.saved }.map { it.key to it.value }
+                .sortedWith(compareByDescending<Pair<String, Meta>> { it.second.updatedAt }.thenBy { "${it.first}.json" })
+                .asSequence().mapNotNull { (id, stat) ->
+                    val m = withBody(id, stat)
+                    if (m.first == null) return@mapNotNull null
+                    if (!includeArchived && m.archivedAt != null) return@mapNotNull null
+                    val parent = m.deskParent?.takeIf { it !in deleted && (idx[it]?.saved == true || it in liveDeskParents) }
+                    ConversationSummary(id, m.title ?: m.first!!, m.updatedAt, m.pinnedAt, m.page, m.branch, m.archivedAt, m.restoredAt, m.projectId, deskParentId = parent)
+                }.toList()
+        }
+    }
+
     /**
      * 侧栏搜索用的正文索引:标题由调用方连同 [ConversationSummary] 一起传进来,正文按对话文件的修改时间缓存。
      * 读文件不占本类的锁,不挡正在收尾的任务补写。
@@ -488,11 +505,17 @@ class ConversationStore(
     ): Boolean {
         val id = candidate.id
         val f = file(id)
+        // 子对话不单独自动归档:它随父对话一起进出归档(见下面级联)
+        val parent = deskParent(id)
+        if (parent != null && file(parent).isFile) return false
         fun eligible(): Boolean = !isRunning(id) &&
             (archiveVersions[id] ?: 0L) == candidate.version &&
             pinnedAt(id) == null && archivedAt(id) == null &&
             (restoredAt(id)?.let { it >= cutoff } != true) &&
-            currentChat() != CurrentChat.Open(id)
+            currentChat() != CurrentChat.Open(id) &&
+            // 父对话归档前:子对话都没在跑、也不是当前在看的,否则本次暂缓,父子不拆散
+            runCatching { deskChildrenAll(id) }.getOrDefault(emptyList())
+                .all { child -> !isRunning(child) && currentChat() != CurrentChat.Open(child) }
 
         val snapshot = synchronized(this) {
             if (!eligible() || !f.isFile) return false
@@ -508,7 +531,14 @@ class ConversationStore(
             if (time == null) return false
             messageTimes[f.name] = fileState.copy(time = time)
             if (time >= cutoff) return false
-            setArchived(id, archived = true, at = at)
+            val ok = setArchived(id, archived = true, at = at)
+            // 父对话归档成功后,尚未归档的子对话一并归档(返回值仍只计顶层,不拆散父子)
+            if (ok) {
+                runCatching { deskChildrenAll(id) }.getOrDefault(emptyList())
+                    .filter { archivedAt(it) == null }
+                    .forEach { child -> setArchived(child, archived = true, at = at) }
+            }
+            ok
         }
     }
 
@@ -598,8 +628,7 @@ class ConversationStore(
         runCatching { deskParentFile(id).takeIf { it.isFile }?.readText()?.trim() }.getOrNull()?.let(::safe)?.takeIf(String::isNotEmpty)
 
     /**
-     * 前台对话 [parent] 派活开的子对话(存下来了、没删掉的)。删前台对话不连带删它们,它们回到对话列表里(见 [hiddenDeskChild]);
-     * 删除确认要照实写明会留下几个。
+     * 前台对话 [parent] 派活开的子对话(存下来了、没删掉的)。
      */
     fun deskChildren(parent: String): List<String> {
         val p = safe(parent).ifEmpty { return emptyList() }
@@ -607,6 +636,60 @@ class ConversationStore(
         return synchronized(this) {
             metas!!.filter { (id, m) -> m.deskParent == p && m.saved && id !in deleted }.keys.sorted()
         }
+    }
+
+    /** 递归收集挂在 [parent] 下的所有未删子对话(含尚未落盘正运行的子对话),供级联删除和项目迁移使用。 */
+    fun deskChildrenAll(parent: String): List<String> {
+        val root = safe(parent).ifEmpty { return emptyList() }
+        ensureIndex()
+        return synchronized(this) {
+            val visited = LinkedHashSet<String>()
+            val queue = ArrayDeque<String>()
+            queue.add(root)
+            val seen = mutableSetOf(root)
+            while (queue.isNotEmpty()) {
+                val cur = queue.removeFirst()
+                metas!!.forEach { (id, m) ->
+                    if (m.deskParent == cur && id !in deleted && seen.add(id)) {
+                        visited += id
+                        queue.add(id)
+                    }
+                }
+            }
+            visited.toList()
+        }
+    }
+
+    /** 收集属于 [projectId] 的全部对话(含隐藏子对话、尚未落盘的活跃对话及其递归子对话)。 */
+    fun allProjectMemberIds(projectId: String): List<String> {
+        ensureIndex()
+        return synchronized(this) {
+            val roots = metas!!.filter { (id, m) -> m.projectId == projectId && id !in deleted }.keys.toList()
+            val all = LinkedHashSet<String>()
+            val queue = ArrayDeque<String>()
+            roots.forEach { if (all.add(it)) queue.add(it) }
+            while (queue.isNotEmpty()) {
+                val cur = queue.removeFirst()
+                metas!!.forEach { (id, m) ->
+                    if (m.deskParent == cur && id !in deleted && all.add(id)) {
+                        queue.add(id)
+                    }
+                }
+            }
+            all.toList()
+        }
+    }
+
+    /** 解除子对话的父对话绑定。 */
+    @Synchronized
+    fun clearDeskParent(child: String): Boolean {
+        if (safe(child) in deleted) return false
+        val f = deskParentFile(child)
+        val existed = f.exists()
+        val ok = !existed || f.delete()
+        touch(child) { it.copy(deskParent = deskParent(child)) }
+        if (existed && ok) _changes.tryEmit(child)
+        return ok
     }
 
     /** 这个进程里派过活的前台对话:它的第一轮可能还没存下来,子对话照样藏在它下面。 */
@@ -1093,6 +1176,8 @@ data class ConversationSummary(
     val projectId: String? = null,
     /** 这个对话已有的轮数;只读控制台查询时填,普通列表为 0。 */
     val turnCount: Int = 0,
+    /** 所属父对话编号(前台派活子对话或挂在父对话下的定时任务记录);顶层对话为 null。 */
+    val deskParentId: String? = null,
 )
 
 /** 对话用的人格和切换记录;人格本身在 PersonaStore 里,这里只存 id。 */

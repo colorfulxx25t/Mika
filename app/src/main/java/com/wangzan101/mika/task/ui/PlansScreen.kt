@@ -19,7 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.delay
+import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.chat.Project
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +91,19 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
     var segment by rememberSaveable { mutableIntStateOf(0) }
     val deviceAccess = remember(context) {
         (context.applicationContext as? com.wangzan101.mika.MikaApp)?.deviceAccess?.settings
+    }
+    val mikaApp = remember(context) { context.applicationContext as? MikaApp }
+    val projects by (mikaApp?.projects?.projects?.collectAsState() ?: remember { mutableStateOf(emptyList<Project>()) })
+    val parentCandidates = remember(snapshot, creating, editing, copying) {
+        runCatching { ConversationStore.shared(context).list(includeArchived = false) }.getOrDefault(emptyList())
+    }
+    fun savePlanBinding(threadId: String, projectId: String?, parentId: String?) {
+        val store = ConversationStore.shared(context)
+        runCatching { store.setProject(threadId, projectId) }
+        runCatching {
+            if (parentId != null && parentId != threadId) store.setDeskParent(threadId, parentId)
+            else store.clearDeskParent(threadId)
+        }
     }
     // 从系统设置回来时重读:刚开了权限,提示就该消失
     var exact by remember { mutableStateOf(TriggerRuntime.canScheduleExactly(context)) }
@@ -221,14 +237,21 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
                 if (act { TriggerRuntime.schedule(context, plan) }) creating = null
             },
             deviceAccess = deviceAccess,
+            projects = projects,
+            parentCandidates = parentCandidates,
+            initialProjectId = projects.firstOrNull()?.id,
+            onSaveBinding = ::savePlanBinding,
         )
     }
 
     copying?.let { plan ->
         val draft = remember(plan.id) { plan.toCopyPlanDraft(System.currentTimeMillis()) }
+        val store = remember(context) { ConversationStore.shared(context) }
+        // 新会话编号只算一次:2 秒轮询重算会每次新建一个用不上的空对话
+        val copyThreadId = remember(plan.id) { ConversationStore.shared(context).newConversation() }
         PlanEditorDialog(
             original = null,
-            newThreadId = plan.threadId,
+            newThreadId = copyThreadId,
             onDismiss = { copying = null },
             onSave = { copy ->
                 if (act { TriggerRuntime.schedule(context, copy) }) {
@@ -238,10 +261,16 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
             },
             initialDraft = draft,
             deviceAccess = deviceAccess,
+            projects = projects,
+            parentCandidates = parentCandidates,
+            initialProjectId = store.projectId(plan.threadId),
+            initialParentId = store.deskParent(plan.threadId),
+            onSaveBinding = ::savePlanBinding,
         )
     }
 
     editing?.let { plan ->
+        val store = remember(context) { ConversationStore.shared(context) }
         PlanEditorDialog(
             original = plan,
             newThreadId = plan.threadId,
@@ -250,6 +279,11 @@ fun PlansScreen(context: Context, onBack: () -> Unit, onOpenConversation: (Strin
                 if (act { TriggerRuntime.schedule(context, updated, replaceExisting = true) }) editing = null
             },
             deviceAccess = deviceAccess,
+            projects = projects,
+            parentCandidates = parentCandidates,
+            initialProjectId = store.projectId(plan.threadId),
+            initialParentId = store.deskParent(plan.threadId),
+            onSaveBinding = ::savePlanBinding,
         )
     }
     deleting?.let { plan ->

@@ -1,11 +1,27 @@
 package com.wangzan101.mika.wechat.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import com.wangzan101.mika.MikaApp
+import com.wangzan101.mika.chat.ConversationStore
+import com.wangzan101.mika.chat.ConversationSummary
+import com.wangzan101.mika.chat.Project
+import com.wangzan101.mika.chat.ui.ChatCopy
+import com.wangzan101.mika.i18n.uiLocale
+import com.wangzan101.mika.ui.theme.MikaShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -82,6 +98,19 @@ fun WechatSettingsScreen(runtime: WechatRuntime, onBack: () -> Unit) {
     var actionBusy by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
     var confirmUnbind by remember { mutableStateOf(false) }
+    var pickingTarget by remember { mutableStateOf(false) }
+    val appContext = LocalContext.current.applicationContext
+    val mikaApp = appContext as? MikaApp
+    val projects by (mikaApp?.projects?.projects?.collectAsState() ?: remember { mutableStateOf(emptyList<Project>()) })
+    var boundThreadId by remember { mutableStateOf(runtime.store.ownerThreadId()) }
+    var conversations by remember { mutableStateOf<List<ConversationSummary>>(emptyList()) }
+    LaunchedEffect(bound, pickingTarget) {
+        boundThreadId = runtime.store.ownerThreadId()
+        conversations = withContext(Dispatchers.IO) {
+            runCatching { ConversationStore.shared(appContext).list(includeArchived = false) }.getOrDefault(emptyList())
+        }
+    }
+    val isZh = uiLocale().language == "zh"
     val loginFailedText = stringResource(R.string.wechat_login_failed)
     val expiredText = stringResource(R.string.wechat_qr_expired)
     val actionFailedText = stringResource(R.string.wechat_action_failed)
@@ -251,6 +280,28 @@ fun WechatSettingsScreen(runtime: WechatRuntime, onBack: () -> Unit) {
                 ListRow(MikaIcons.Shield, stringResource(R.string.wechat_message_scope)) {
                     RowValue(stringResource(R.string.wechat_owner_private))
                 }
+                val projectNames = remember(projects) { projects.associate { it.id to it.name } }
+                val targetConv = remember(boundThreadId, conversations) { conversations.firstOrNull { it.id == boundThreadId } }
+                val targetLabel = remember(boundThreadId, targetConv, projectNames, isZh) {
+                    when {
+                        targetConv != null -> {
+                            val title = ChatCopy.plainTitle(targetConv.title).ifBlank { if (isZh) "未命名对话" else "Untitled" }
+                            val pName = targetConv.projectId?.let(projectNames::get)
+                            if (pName != null) "$pName · $title" else title
+                        }
+                        boundThreadId != null && !boundThreadId!!.startsWith("wechat-") ->
+                            if (isZh) "已绑定主对话" else "Linked conversation"
+                        else -> if (isZh) "独立微信对话" else "Dedicated WeChat chat"
+                    }
+                }
+                ListRow(
+                    MikaIcons.Folder,
+                    if (isZh) "同步目标对话" else "Target conversation",
+                    note = if (isZh) "绑定到项目主对话后，微信与 App 共享上下文和工作区文件" else "Link to a project chat to share context & files with the app",
+                    onClick = { pickingTarget = true },
+                ) {
+                    RowValue(targetLabel)
+                }
             }
             MikaButton(
                 stringResource(R.string.wechat_rebind), ::startLogin, Modifier.fillMaxWidth(),
@@ -277,6 +328,69 @@ fun WechatSettingsScreen(runtime: WechatRuntime, onBack: () -> Unit) {
                 CapabilityTag(stringResource(R.string.wechat_later))
             }
         }
+    }
+
+    if (pickingTarget) {
+        val projectNames = remember(projects) { projects.associate { it.id to it.name } }
+        val c = MikaTheme.colors
+        MikaDialog(
+            onDismissRequest = { pickingTarget = false },
+            title = { Text(if (isZh) "选择微信同步对话" else "Link WeChat conversation") },
+            text = {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val isIndependent = boundThreadId == null || boundThreadId!!.startsWith("wechat-")
+                    Row(
+                        Modifier.fillMaxWidth().clip(MikaShapes.Tile)
+                            .clickable {
+                                pickingTarget = false
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { runtime.store.setOwnerThread(null) }
+                                    boundThreadId = runtime.store.ownerThreadId()
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(MikaIcons.Chats, null, Modifier.size(16.dp), tint = if (isIndependent) c.accent else c.ink2)
+                        Text(
+                            if (isZh) "独立微信对话（不与 App 合并）" else "Dedicated WeChat chat",
+                            Modifier.weight(1f),
+                            style = MikaType.Body,
+                            color = if (isIndependent) c.accent else c.ink,
+                        )
+                        if (isIndependent) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
+                    }
+                    conversations.filter { !it.id.startsWith("wechat-") }.forEach { conv ->
+                        val active = conv.id == boundThreadId
+                        val pName = conv.projectId?.let(projectNames::get)
+                        val label = ChatCopy.plainTitle(conv.title).ifBlank { if (isZh) "未命名对话" else "Untitled" }
+                        Row(
+                            Modifier.fillMaxWidth().clip(MikaShapes.Tile)
+                                .clickable {
+                                    pickingTarget = false
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) { runtime.store.setOwnerThread(conv.id) }
+                                        boundThreadId = runtime.store.ownerThreadId()
+                                    }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(if (pName != null) MikaIcons.Folder else MikaIcons.Message, null, Modifier.size(16.dp), tint = if (active) c.accent else c.ink2)
+                            Column(Modifier.weight(1f)) {
+                                Text(label, style = MikaType.Body, color = if (active) c.accent else c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (pName != null) Text(pName, style = MikaType.Caption, color = c.ink3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (active) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton({ pickingTarget = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 
     if (confirmUnbind) {

@@ -84,7 +84,8 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
      * 打不开时(比如对话正在删)跳转也不会留下,调用方可以用 [ChatUi.conversationId] 判断是否成功。
      */
     fun openConversationAt(id: String, target: ChatTarget) {
-        if (_ui.value.conversationId != id) openConversation(id)
+        // 直达目标对话本身(含子对话):搜索/通话记录命中的子对话不能被重定向回父对话,否则跳转落空
+        if (_ui.value.conversationId != id) openChildConversation(id)
         if (_ui.value.conversationId == id) _jump.value = ChatJump(id, target, ++jumpSerial)
     }
 
@@ -101,9 +102,9 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
 
     fun projectDeleteImpact(projectId: String): ProjectDeleteImpact = projectDeletionImpact(projectId)
 
-    /** 删除项目及其全部成员对话和共享工作区 `p-<projectId>`。 */
+    /** 删除项目及其全部成员对话(含所有隐藏子对话)和共享工作区 `p-<projectId>`。 */
     fun deleteProject(projectId: String) {
-        val members = store.list(includeArchived = true).filter { it.projectId == projectId }.map { it.id }
+        val members = store.allProjectMemberIds(projectId)
         val draftMembers = drafts.value.filterValues { it.projectId == projectId }.keys
         val openMember = _ui.value.conversationId?.takeIf {
             _ui.value.projectId == projectId || store.projectId(it) == projectId
@@ -140,6 +141,27 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
         if (_ui.value.conversationId == id) return
         if (_ui.value.conversationId == null) vm.clearUnnumberedMainChoice()
         switchTo(id)
+    }
+
+    /** 直接打开展开的子对话(查看后台子任务或定时计划执行详情),不重定向回父对话。 */
+    fun openChildConversation(childId: String) {
+        if (_ui.value.conversationId == childId) return
+        if (_ui.value.conversationId == null) vm.clearUnnumberedMainChoice()
+        switchTo(childId)
+    }
+
+    /** 将对话(连同其全部子对话)移入指定项目,或传入 null 移出项目成为独立对话。 */
+    fun moveConversationToProject(conversationId: String, projectId: String?) {
+        if (conversationId in _deleted.value) return
+        val validProject = projectId?.takeIf { projectStore == null || projectStore.get(it) != null }
+        val children = runCatching { store.deskChildrenAll(conversationId) }.getOrDefault(emptyList())
+        (listOf(conversationId) + children).distinct().forEach { id ->
+            runCatching { store.setProject(id, validProject) }
+            workspaceResolver?.setDraftProject(id, validProject)
+        }
+        if (_ui.value.conversationId == conversationId) {
+            _ui.update { it.copy(projectId = validProject) }
+        }
     }
 
     fun newConversation(projectId: String? = null) {
@@ -188,7 +210,13 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
     private fun deleteConversations(ids: Collection<String>, report: Boolean) {
         val targets = ids.filter { deleting.add(it) }
         if (targets.isEmpty()) return
-        targets.forEach { id ->
+        val cascadeChildren = targets.flatMap { id -> runCatching { store.deskChildrenAll(id) }.getOrDefault(emptyList()) }.distinct()
+        // 每个父目标对应的级联子对话:回滚时连同它们一起恢复可见,不留孤儿子对话
+        val childrenByTarget = targets.associateWith { id ->
+            runCatching { store.deskChildrenAll(id) }.getOrDefault(emptyList()).filter { it != id }
+        }
+        val allImmediate = (targets + cascadeChildren).distinct()
+        allImmediate.forEach { id ->
             drafts.update { it - id }
             sharedDrafts?.clear(id)
             _deleted.update { it + id }
@@ -206,12 +234,15 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
                     removeConversation(id)
                 } catch (e: CancellationException) {
                     val unfinished = targets.drop(done).toSet()
+                    val succeeded = targets.take(done).toSet()
                     deleting.removeAll(unfinished)
-                    _deleted.update { it - unfinished }
+                    // 未完成的父目标连同其级联子对话一并恢复;已成功删掉的对话不恢复
+                    _deleted.update { it - unfinished - (unfinished.flatMap { t -> childrenByTarget[t].orEmpty() } - succeeded) }
                     throw e
                 } catch (_: Exception) {
                     failed++
-                    _deleted.update { it - id }
+                    // 这条删不掉:把它和它的级联子对话都放回侧栏(已被别的成功目标删掉的除外)
+                    _deleted.update { it - id - (childrenByTarget[id].orEmpty() - targets.take(done).toSet()) }
                 }
                 deleting -= id
                 done++
@@ -243,20 +274,34 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
         val current = _ui.value.conversationId == id
         if (current && session.busy()) return false
         val ok = runCatching { store.setArchived(id, true, clock()) }.getOrDefault(false)
+        // 父子不拆散:父对话归档时,未在跑、没在看的子对话一并跟着归档
+        if (ok) setChildrenArchived(id, archived = true)
         // 先归档再换:换到新对话时侧栏重读,原来那个已经不在列表里了
         if (ok && current) newConversation()
         return ok
+    }
+
+    /** 归档/取消归档父对话时联动它的子对话(未在跑、没在当前看、没在删的才跟着动),避免归档视图散出孤儿子对话。 */
+    private fun setChildrenArchived(parentId: String, archived: Boolean) {
+        val children = runCatching { store.deskChildrenAll(parentId) }.getOrDefault(emptyList())
+        children.filter {
+            it !in activeConversations.value && it !in _deleted.value && it !in deleting && _ui.value.conversationId != it
+        }.forEach { runCatching { store.setArchived(it, archived, clock()) } }
     }
 
     /** 侧栏里取消归档对话 [id];它回到原来的位置(置顶的还回置顶)。 */
     fun unarchiveConversation(id: String) {
         if (id in _deleted.value) return
         runCatching { store.setArchived(id, false) }
+        setChildrenArchived(id, archived = false)
     }
 
-    /** 归档视图里多选恢复:一条条取消归档;已经删掉的跳过。 */
+    /** 归档视图里多选恢复:一条条取消归档(并联动子对话);已经删掉的跳过。 */
     fun unarchiveConversations(ids: Collection<String>) {
-        ids.filter { it !in _deleted.value }.forEach { runCatching { store.setArchived(it, false) } }
+        ids.filter { it !in _deleted.value }.forEach {
+            runCatching { store.setArchived(it, false) }
+            setChildrenArchived(it, archived = false)
+        }
     }
 
     /**
@@ -268,8 +313,10 @@ internal class ChatConversationOps(private val vm: ChatViewModel, private val se
         // 与侧栏判断已保存对话的依据一致,不能只看 ID:未发送的草稿也有 ID。
         val savedIds = store.list(includeArchived = true).mapTo(mutableSetOf()) { it.id }
         return ids.count { id ->
-            id in savedIds && id != current && id !in _deleted.value && id !in deleting && id !in activeConversations.value &&
+            val ok = id in savedIds && id != current && id !in _deleted.value && id !in deleting && id !in activeConversations.value &&
                 runCatching { store.setArchived(id, true, clock()) }.getOrDefault(false)
+            if (ok) setChildrenArchived(id, archived = true)
+            ok
         }
     }
 
