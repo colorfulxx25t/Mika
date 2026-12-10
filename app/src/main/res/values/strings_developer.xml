@@ -8,16 +8,12 @@
     <string name="dev_batch_sub">Does certain steps in one go without stopping to ask the model</string>
     <string name="dev_deep_links">Open the target page directly</string>
     <string name="dev_deep_links_sub">Uses links to jump straight to pages inside apps instead of tapping through</string>
-    <string name="dev_light">Easy steps go to the light model</string>
-    <string name="dev_light_sub">The faster light model does easy steps; the main model keeps the hard ones</string>
     <string name="dev_replay">Repeat what worked last time</string>
     <string name="dev_replay_sub">Replays saved routes for things done before; hands back to the model if they don’t match</string>
     <string name="dev_group">How Mika works</string>
     <string name="dev_autonomy">Autonomous mode</string>
     <string name="dev_autonomy_sub">When on, Mika doesn’t ask even before paying and just finishes; when off, it asks only before paying</string>
     <string name="dev_note">These switches affect how and how fast Mika works. Usually leave them at the defaults.</string>
-    <string name="dev_grounding">Vision grounding verified</string>
-    <string name="dev_grounding_sub">Turn on once vision model %1$s has been tested to locate things accurately; when off, the positions it marks need other evidence before Mika taps them.</string>
     <string name="dev_speed">Speed</string>
     <string name="dev_experiments">Experiments</string>
     <string name="dev_run_log">Run records</string>

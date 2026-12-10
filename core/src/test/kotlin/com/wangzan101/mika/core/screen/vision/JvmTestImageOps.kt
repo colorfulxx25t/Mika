@@ -62,8 +62,18 @@ object JvmTestImageOps : ImageOps {
         val g = decode(img)
         val xs = (100..900 step 100).map { toPx(it, g.w) }
         val ys = (100..900 step 100).map { toPx(it, g.h) }
-        // 灰度图里用 255 代表网格线
-        return encode(g.w, g.h) { x, y -> if (x in xs || y in ys) 255 else g[x, y] }
+        // 刻度数字底衬的摆位和真图实现同一套(见 GridTicks);灰度图里 255 代表网格线、128 代表数字底衬
+        val fs = GridTicks.fontSize(g.w, g.h)
+        val plates = GridTicks.xLabels(g.w, g.h).map { (v, cx, cy) ->
+            IntArray(4) { i -> when (i) { 0 -> cx - fs; 1 -> cx + fs; 2 -> cy - fs; else -> cy } }
+        } + GridTicks.yLabels(g.w, g.h).map { (v, x, cy) ->
+            IntArray(4) { i -> when (i) { 0 -> x; 1 -> x + 2 * fs; 2 -> cy - fs; else -> cy } }
+        }
+        return encode(g.w, g.h) { x, y ->
+            if (x in xs || y in ys) 255
+            else if (plates.any { (l, r, t, b) -> x in l..r && y in t..b }) 128
+            else g[x, y]
+        }
     }
 
     override fun crop(img: ByteArray, box: IntArray): ByteArray {

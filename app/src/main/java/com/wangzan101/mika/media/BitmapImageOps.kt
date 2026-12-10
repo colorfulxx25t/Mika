@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
+import com.wangzan101.mika.core.screen.vision.GridTicks
 import com.wangzan101.mika.core.screen.vision.ImageOps
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
@@ -101,7 +103,38 @@ object BitmapImageOps : ImageOps {
             canvas.drawLine(x, 0f, x, out.height.toFloat(), paint)
             canvas.drawLine(0f, y, out.width.toFloat(), y, paint)
         }
+        drawTickLabels(canvas, out)
         out.png()
+    }
+
+    /**
+     * 边沿刻度数字(上边 X、左边 Y,100–900):字号随图幅自适应,半透明深色小底衬加黑色阴影,
+     * 浅色和深色页面上都看得清。摆位与测试假图共用 [GridTicks],方便单测核对。
+     */
+    private fun drawTickLabels(canvas: Canvas, bmp: Bitmap) {
+        val w = bmp.width; val h = bmp.height
+        val fs = GridTicks.fontSize(w, h).toFloat()
+        val plate = Paint().apply { color = Color.argb(120, 0, 0, 0); style = Paint.Style.FILL }
+        val text = Paint().apply {
+            color = Color.WHITE
+            textSize = fs
+            typeface = Typeface.DEFAULT_BOLD
+            // 和网格线一样垫黑边,深色页面上也看得清
+            setShadowLayer(3f, 0f, 0f, Color.BLACK)
+        }
+        fun label(t: GridTicks.Tick, centerX: Boolean) {
+            if (centerX) text.textAlign = Paint.Align.CENTER else text.textAlign = Paint.Align.LEFT
+            val s = t.value.toString()
+            val tw = text.measureText(s)
+            val left = if (centerX) (t.x - tw / 2).toDouble() else t.x.toDouble()
+            canvas.drawRect(
+                RectF((left - 3).toFloat(), (t.y - fs - 2).toFloat(), (left + tw + 3).toFloat(), (t.y + 3).toFloat()),
+                plate,
+            )
+            canvas.drawText(s, t.x.toFloat(), t.y.toFloat(), text)
+        }
+        for (t in GridTicks.xLabels(w, h)) label(t, centerX = true)
+        for (t in GridTicks.yLabels(w, h)) label(t, centerX = false)
     }
 
     override fun crop(img: ByteArray, box: IntArray): ByteArray = use(img) { bmp ->

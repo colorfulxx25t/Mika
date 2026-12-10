@@ -424,7 +424,7 @@ class SettingsScreenTest {
         var flags by mutableStateOf(SpeedFlags.OFF)
         compose.setContent { DeveloperOptionsScreen(flags, onSpeed = { flags = it; changed += it }, onBack = {}) }
         compose.onNodeWithText("速度").assertIsDisplayed()
-        for (t in listOf("先读元素，必要时看图", "操作后带回屏幕变化", "有把握时连做几步", "直接打开要去的页面", "简单步骤交给轻量模型")) {
+        for (t in listOf("先读元素，必要时看图", "操作后带回屏幕变化", "有把握时连做几步", "直接打开要去的页面")) {
             scrollTo(t)
             compose.onNodeWithText(t).assertIsDisplayed()
         }
@@ -472,21 +472,6 @@ class SettingsScreenTest {
         compose.onNodeWithText(AutonomyCopy.TITLE).performClick()
         compose.onNodeWithTag("work-autonomous").assertIsOff()
         assertEquals(listOf(true, false), toggled)
-    }
-
-    /** 「看图定位已验证」挪到开发者选项:有看图模型才出现,点了切换。 */
-    @Test
-    fun groundingSwitchShowsOnlyWithVisionModel() {
-        val toggled = mutableListOf<Boolean>()
-        var grounding by mutableStateOf<GroundingSetting?>(null)
-        compose.setContent {
-            DeveloperOptionsScreen(SpeedFlags.OFF, onSpeed = {}, onBack = {}, grounding = grounding, onGrounding = { toggled += it })
-        }
-        compose.onNodeWithText(GroundingCopy.TITLE).assertDoesNotExist()
-        grounding = GroundingSetting("qwen-vl-max", verified = false)
-        scrollTo(GroundingCopy.TITLE)
-        compose.onNodeWithText(GroundingCopy.TITLE).performClick()
-        assertEquals(listOf(true), toggled)
     }
 
     private class Calls { var reset = 0; val network = mutableListOf<Boolean>() }

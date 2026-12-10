@@ -19,11 +19,12 @@ class FeatureFlagsDeviceTest {
             prefs.edit().clear().putString("speed_flags", "none").commit()
             val flags = FeatureFlags(prefs)
             assertTrue(flags.speedFlags().batchSteps)
-            assertTrue(flags.speedFlags().adaptiveVision)
-            assertTrue(flags.speedFlags().inlineScreen)
-            flags.setSpeed(flags.speedFlags().copy(batchSteps = false, adaptiveVision = false))
-            assertFalse(flags.speedFlags().batchSteps)
+            // 单模型默认每步直发截图,按需看图默认关(v6)
             assertFalse(flags.speedFlags().adaptiveVision)
+            assertTrue(flags.speedFlags().inlineScreen)
+            flags.setSpeed(flags.speedFlags().copy(batchSteps = false, adaptiveVision = true))
+            assertFalse(flags.speedFlags().batchSteps)
+            assertTrue(flags.speedFlags().adaptiveVision)
         } finally {
             prefs.edit().clear().commit()
         }

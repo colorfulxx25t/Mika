@@ -557,7 +557,7 @@ REST 和长连接都经 `NetProxy`。
   选择不按能力标记拦(`ProviderStore.choose` 不拒绝),选具体模型时把工具调用标记记下,运行时按它决定发不发工具定义;能不能看图按它存着的看图标记决定附不附图。
   能力标签只作参考。
   结局判定、记忆提取、意图判断、路线匹配、技能与 App 知识起草都不再另请模型(瘦身版停用,机制保留)。
-  「看图定位已验证」(`Capabilities.groundingVerified`)在设置 › 开发者选项里改,作用在主模型那条配置上(`ProviderStore.setVisionGroundingVerified`)。
+  「看图定位已验证」(`Capabilities.groundingVerified`)仍留在模型配置里(`ProviderStore.setVisionGroundingVerified`),单模型瘦身版后设置里已没有这个开关入口。
   API Key 用密钥库加密保存(`app/settings/KeyCipher.kt`)。
 - **服务商预设**(`app/settings/ProviderPresets.kt`):预填接口类型、地址和能力初值,模型名和 Key 用户填。
   国内:DeepSeek、通义千问、Kimi、智谱、硅基流动、火山方舟(豆包,模型名可填模型 ID 或接入点 `ep-…`)、MiniMax(国内站 `api.minimax.cn`)、阶跃星辰、腾讯混元(TokenHub `tokenhub.tencentmaas.com`)、百度千帆(`qianfan.baidubce.com/v2`);国外:OpenRouter、OpenCode Go、Anthropic、Gemini、OpenAI、xAI、Mistral、Groq、Cloudflare Workers AI;自己机器上跑的:Ollama、LM Studio;最后是「自定义」。

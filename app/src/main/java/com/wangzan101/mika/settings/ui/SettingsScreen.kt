@@ -39,7 +39,6 @@ import com.wangzan101.mika.capsule.CapsuleMode
 import com.wangzan101.mika.capsule.CapsuleSetup
 import com.wangzan101.mika.core.agent.SpeedFlags
 import com.wangzan101.mika.core.cap.sandbox.SandboxStatus
-import com.wangzan101.mika.core.model.ModelRole
 import com.wangzan101.mika.core.device.shell.BuiltinShellStatus
 import com.wangzan101.mika.i18n.AppLanguage
 import com.wangzan101.mika.i18n.tr
@@ -55,9 +54,7 @@ import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.SystemStatus
 import com.wangzan101.mika.settings.WebSearchConfig
 import com.wangzan101.mika.settings.WebSearchSettings
-import com.wangzan101.mika.settings.configFor
 import com.wangzan101.mika.settings.notificationOverview
-import com.wangzan101.mika.settings.setVisionGroundingVerified
 import com.wangzan101.mika.ui.NavSlide
 import com.wangzan101.mika.task.ParallelCapability
 import com.wangzan101.mika.ui.components.ButtonKind
@@ -158,8 +155,6 @@ fun SettingsScreen(
 ) {
     val configs by store.configs.collectAsState()
     val roles by store.roles.collectAsState()
-    // 开发者选项里的「看图定位已验证」跟着主模型
-    val mainConfig = remember(configs, roles) { store.configFor(ModelRole.Main) }
     var page by rememberSaveable { mutableStateOf(
         when {
             openPhoneOps -> SettingsPage.PhoneOps
@@ -478,8 +473,6 @@ fun SettingsScreen(
         SettingsPage.Developer -> DeveloperOptionsScreen(
             speed, onSpeed = { flags.setSpeed(it); speed = it }, onBack = back,
             deviceFiles = deviceFiles, onDeviceFiles = { flags.setDeviceFiles(it); deviceFiles = it },
-            grounding = mainConfig?.let { GroundingSetting(it.model, it.capabilities.groundingVerified) },
-            onGrounding = { verified -> scope.launch { withContext(Dispatchers.IO) { store.setVisionGroundingVerified(verified) } } },
             onOpenRunStats = { page = SettingsPage.RunStats },
             onDeviceDirectories = { page = SettingsPage.DeviceDirectories },
             onMiniAppSelfTest = {

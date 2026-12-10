@@ -8,16 +8,12 @@
     <string name="dev_batch_sub">确定的几步一次做完,中途不再停下来问模型</string>
     <string name="dev_deep_links">直接打开要去的页面</string>
     <string name="dev_deep_links_sub">能用链接直达 App 里的页面,就不一层层点进去</string>
-    <string name="dev_light">简单步骤交给轻量模型</string>
-    <string name="dev_light_sub">容易的步骤让更快的轻量模型来做,难的仍由主模型做</string>
     <string name="dev_replay">照着上次的做法做</string>
     <string name="dev_replay_sub">做过的事按记住的操作路线快速重做,对不上就交回模型</string>
     <string name="dev_group">做事方式</string>
     <string name="dev_autonomy">自主模式</string>
     <string name="dev_autonomy_sub">打开后连付款也不先问你，Mika 直接做完；关着时只有付款先问</string>
     <string name="dev_note">这些开关影响 Mika 做事的方式和速度，一般保持默认。</string>
-    <string name="dev_grounding">看图定位已验证</string>
-    <string name="dev_grounding_sub">看图模型 %1$s 实测过框得准再打开；关着时，它框出的位置要另有佐证才会去点。</string>
     <string name="dev_speed">速度</string>
     <string name="dev_experiments">实验</string>
     <string name="dev_run_log">运行记录</string>

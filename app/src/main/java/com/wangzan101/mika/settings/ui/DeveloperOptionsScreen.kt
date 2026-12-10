@@ -36,7 +36,6 @@ object DeveloperSwitches {
         DevSwitch("inline-screen", tr(R.string.dev_inline), tr(R.string.dev_inline_sub), flags.inlineScreen) { flags.copy(inlineScreen = it) },
         DevSwitch("batch-steps", tr(R.string.dev_batch), tr(R.string.dev_batch_sub), flags.batchSteps) { flags.copy(batchSteps = it) },
         DevSwitch("deep-links", tr(R.string.dev_deep_links), tr(R.string.dev_deep_links_sub), flags.deepLinks) { flags.copy(deepLinks = it) },
-        DevSwitch("light-steps", tr(R.string.dev_light), tr(R.string.dev_light_sub), flags.lightSteps) { flags.copy(lightSteps = it) },
     )
 
     fun experimental(flags: SpeedFlags): List<DevSwitch> = listOf(
@@ -54,19 +53,9 @@ object AutonomyCopy {
 
 val DEVELOPER_NOTE: String get() = tr(R.string.dev_note)
 
-/** 当前看图模型的「看图定位已验证」:[model] 是它的模型名。 */
-data class GroundingSetting(val model: String, val verified: Boolean)
-
-object GroundingCopy {
-    val GROUP: String get() = tr(R.string.cap_vision)
-    val TITLE: String get() = tr(R.string.dev_grounding)
-
-    fun subtitle(model: String) = tr(R.string.dev_grounding_sub, model)
-}
-
 /**
  * 设置 › 高级与其他 › 开发者选项:速度和实验两组开关;
- * 有看图模型时另有它的「看图定位已验证」([grounding] 为 null 时不显示);最后是「运行统计」的入口([onOpenRunStats] 为 null 时不显示)。
+ * 最后是「运行统计」的入口([onOpenRunStats] 为 null 时不显示)。
  * [scrollState] 由切页的一方给进来,从「运行统计」「设备目录」回来才停在原来的位置。
  */
 @Composable
@@ -74,8 +63,6 @@ fun DeveloperOptionsScreen(
     speed: SpeedFlags,
     onSpeed: (SpeedFlags) -> Unit,
     onBack: () -> Unit,
-    grounding: GroundingSetting? = null,
-    onGrounding: (Boolean) -> Unit = {},
     onOpenRunStats: (() -> Unit)? = null,
     deviceFiles: Boolean = false,
     onDeviceFiles: (Boolean) -> Unit = {},
@@ -133,14 +120,6 @@ fun DeveloperOptionsScreen(
                     },
                     modifier = Modifier.testTag("dev-miniapp-samples"),
                 ) { RowChevron() }
-            }
-        }
-        if (grounding != null) {
-            GroupLabel(GroundingCopy.GROUP)
-            GroupCard {
-                ListRow(null, GroundingCopy.TITLE, GroundingCopy.subtitle(grounding.model), first = true, onClick = { onGrounding(!grounding.verified) }) {
-                    MikaSwitch(grounding.verified, onGrounding, Modifier.testTag("dev-grounding-verified"))
-                }
             }
         }
         GroupLabel(tr(R.string.dev_run_log))

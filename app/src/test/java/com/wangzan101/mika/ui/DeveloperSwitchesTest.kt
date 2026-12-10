@@ -19,11 +19,11 @@ class DeveloperSwitchesTest {
     @Test
     fun switchesInTwoGroups() {
         assertEquals(
-            listOf("adaptive-vision", "inline-screen", "batch-steps", "deep-links", "light-steps"),
+            listOf("adaptive-vision", "inline-screen", "batch-steps", "deep-links"),
             speed.map { it.id },
         )
         assertEquals(listOf("replay", "tables-at-birth"), experimental.map { it.id })
-        assertEquals(7, (speed + experimental).map { it.id }.toSet().size)
+        assertEquals(6, (speed + experimental).map { it.id }.toSet().size)
     }
 
     /** 拨动一个开关只改它自己那一项,其余保持原值。 */
@@ -34,7 +34,7 @@ class DeveloperSwitchesTest {
             val after = sw.change(!sw.checked)
             val changed = listOf(
                 base.adaptiveVision != after.adaptiveVision, base.inlineScreen != after.inlineScreen,
-                base.batchSteps != after.batchSteps, base.deepLinks != after.deepLinks, base.lightSteps != after.lightSteps,
+                base.batchSteps != after.batchSteps, base.deepLinks != after.deepLinks,
                 base.replay != after.replay,
                 base.tablesAtBirth != after.tablesAtBirth,
             )
