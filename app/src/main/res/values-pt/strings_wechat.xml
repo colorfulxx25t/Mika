@@ -52,4 +52,10 @@
     <string name="wechat_later">Depois</string>
     <string name="wechat_footer">O Mika não tem servidor de retransmissão, mas precisa de internet. As mensagens ainda passam pelo WeChat; os modelos na nuvem usam as configurações de rede atuais. As credenciais do bot são criptografadas com o Android Keystore e ficam somente neste telefone.</string>
     <string name="wechat_image_receive_failed">O Mika não conseguiu receber as imagens, então esta mensagem não foi enviada a uma tarefa. Verifique a conexão e reenvie até 8 imagens, com no máximo 10 MiB cada.</string>
+    <string name="wechat_target_conversation">Conversa de destino</string>
+    <string name="wechat_target_conversation_note">Vincule a um chat de projeto para compartilhar contexto e arquivos com o app</string>
+    <string name="wechat_link_conversation_title">Vincular conversa do WeChat</string>
+    <string name="wechat_linked_conversation">Conversa vinculada</string>
+    <string name="wechat_dedicated_chat">Chat dedicado do WeChat</string>
+    <string name="wechat_dedicated_chat_option">Chat dedicado do WeChat (sem mesclar com o app)</string>
 </resources>

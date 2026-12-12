@@ -326,4 +326,10 @@
     <string name="chat_edited_resend">再送信</string>
     <string name="chat_resend_edited_title">編集したメッセージを再送信</string>
     <string name="chat_hide_edits">編集を非表示</string>
+    <string name="drawer_badge_wechat">WeChat</string>
+    <string name="drawer_badge_plan">予定</string>
+    <string name="drawer_move_to_project">プロジェクトへ移動</string>
+    <string name="drawer_no_project_standalone">プロジェクトなし（単独）</string>
+    <string name="drawer_delete_children_notice">下位の子チャット %1$d 件も同時に削除されます。</string>
+    <string name="chat_untitled">無題のチャット</string>
 </resources>

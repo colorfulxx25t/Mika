@@ -34,8 +34,6 @@ class OlderAndroidTaskDeviceTest {
     fun setUp() {
         assertNotNull(pollUntil(10_000) { true.takeIf { !DeviceTaskState.busy.value } })
         testTasks.modelFactory = { _, _ -> model }
-        testTasks.lightModelFactory = { _, _ -> null }
-        testTasks.visionModelFactory = { _, _ -> null }
     }
 
     @After
@@ -43,8 +41,6 @@ class OlderAndroidTaskDeviceTest {
         TaskService.cancel(context)
         pollUntil(10_000) { true.takeIf { !DeviceTaskState.busy.value } }
         testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-        testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-        testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
     }
 
     private fun start(goal: String = "Reply with done") {

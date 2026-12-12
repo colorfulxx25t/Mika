@@ -138,4 +138,12 @@
     <string name="plans_exit_after_sub">排程任務跑完、沒有別的任務在跑時，Mika 自動退出並停止背景服務（包括電腦連線和微信）。下一個排程任務照常準時執行；打開 Mika 就全部恢復。</string>
     <string name="plans_screen_off_unsupported">這台手機鎖定時無法自動執行（Android 13 以下）。手機步驟會等你解鎖後再做</string>
     <string name="plans_screen_off_unsupported_value">不支援</string>
+    <string name="plans_placement">歸屬位置</string>
+    <string name="plans_project">所屬專案</string>
+    <string name="plans_choose_project">選擇所屬專案</string>
+    <string name="plans_no_project">不歸屬專案（獨立對話）</string>
+    <string name="plans_nest_under_parent">掛到父對話下級</string>
+    <string name="plans_choose_parent">選擇父對話</string>
+    <string name="plans_no_parent">不掛載（專案頂層）</string>
+    <string name="plans_selected_parent">已選父對話</string>
 </resources>

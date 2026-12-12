@@ -303,13 +303,12 @@ internal fun RenameConversationDialog(title: String, onSave: (String) -> Unit, o
  */
 @Composable
 internal fun DeleteConversationDialog(title: String, impact: DeleteImpact, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val isZh = uiLocale().language == "zh"
     val body = listOfNotNull(
         stringResource(R.string.drawer_delete_body, title),
         if (impact.runningTask) stringResource(R.string.drawer_delete_running) else null,
         if (impact.schedules > 0) trPlural(R.plurals.drawer_delete_schedules, impact.schedules) else null,
         if (impact.keptChildren > 0) trPlural(R.plurals.drawer_delete_children, impact.keptChildren, impact.keptChildren) else null,
-        if (impact.deletedChildren > 0) deleteChildrenNotice(impact.deletedChildren, isZh) else null,
+        if (impact.deletedChildren > 0) stringResource(R.string.drawer_delete_children_notice, impact.deletedChildren) else null,
     ).joinToString("\n")
     MikaDialog(
         onDismissRequest = onDismiss,
@@ -324,13 +323,6 @@ internal fun DeleteConversationDialog(title: String, impact: DeleteImpact, onCon
     )
 }
 
-/** 删除确认里「会一并删掉几条子对话」的提示;中文不区分单复数,英文区分。 */
-private fun deleteChildrenNotice(count: Int, isZh: Boolean): String = when {
-    isZh -> "将同时删除 $count 条下级子对话。"
-    count == 1 -> "Will also delete 1 child chat."
-    else -> "Will also delete $count child chats."
-}
-
 /**
  * 批量删对话前的确认:写明将删除几个对话;其中有任务在跑的会停掉,绑着定时任务的写明计划会保留。
  * 和单条删除的确认一样:右边红字「删除」,左边「取消」。
@@ -342,13 +334,12 @@ internal fun DeleteManyConversationsDialog(
     keptChildren: Int = 0,
     deletedChildren: Int = 0,
 ) {
-    val isZh = uiLocale().language == "zh"
     val body = listOfNotNull(
         trPlural(R.plurals.drawer_delete_many_body, count, count),
         if (runningTasks > 0) trPlural(R.plurals.drawer_delete_many_running, runningTasks, runningTasks) else null,
         if (schedules > 0) trPlural(R.plurals.drawer_delete_many_schedules, schedules, schedules) else null,
         if (keptChildren > 0) trPlural(R.plurals.drawer_delete_many_children, keptChildren, keptChildren) else null,
-        if (deletedChildren > 0) deleteChildrenNotice(deletedChildren, isZh) else null,
+        if (deletedChildren > 0) stringResource(R.string.drawer_delete_children_notice, deletedChildren) else null,
     ).joinToString("\n")
     MikaDialog(
         onDismissRequest = onDismiss,

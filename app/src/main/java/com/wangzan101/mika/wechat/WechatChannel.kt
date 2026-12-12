@@ -99,7 +99,11 @@ class WechatChannel(
         val input = sink ?: return@withLock null
         val account = store.account()?.takeIf { store.enabled() } ?: return@withLock null
         store.pending().forEach { pending ->
-            if (!current(account, input) || !store.accepts(pending.peer, account)) return@withLock null
+            if (!current(account, input)) return@withLock null
+            if (!store.accepts(pending.peer, account)) {
+                store.acknowledge(pending.messageId, account)
+                return@forEach
+            }
             dispatchPending(pending, account, input)
         }
         val updates = api.updatesCancellable(account, store.cursor())

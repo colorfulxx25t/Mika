@@ -138,4 +138,12 @@
     <string name="plans_exit_after_sub">スケジュールタスクが終わり、ほかに実行中のタスクがなければ、Mika は終了してバックグラウンドサービス（パソコン接続や WeChat を含む）を停止します。次のスケジュールタスクは予定どおり実行されます。Mika を開くとすべて元に戻ります。</string>
     <string name="plans_screen_off_unsupported">この端末はロック中に自動実行できません（Android 13 未満）。スマホの手順はロック解除まで待ちます</string>
     <string name="plans_screen_off_unsupported_value">非対応</string>
+    <string name="plans_placement">配置先</string>
+    <string name="plans_project">プロジェクト</string>
+    <string name="plans_choose_project">プロジェクトを選択</string>
+    <string name="plans_no_project">プロジェクトなし</string>
+    <string name="plans_nest_under_parent">親チャットの下に配置</string>
+    <string name="plans_choose_parent">親チャットを選択</string>
+    <string name="plans_no_parent">なし（最上位）</string>
+    <string name="plans_selected_parent">選択済みの親チャット</string>
 </resources>

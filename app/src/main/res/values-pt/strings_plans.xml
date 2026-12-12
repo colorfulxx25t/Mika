@@ -140,4 +140,12 @@
     <string name="plans_exit_after_sub">Quando uma tarefa agendada termina e nada mais está em execução, o Mika sai e para os serviços em segundo plano, incluindo a conexão com o computador e o WeChat. A próxima tarefa agendada roda no horário; abra o Mika para restaurar tudo.</string>
     <string name="plans_screen_off_unsupported">Este telefone não pode executar bloqueado (anterior ao Android 13). As etapas no telefone aguardam até você desbloquear</string>
     <string name="plans_screen_off_unsupported_value">Não compatível</string>
+    <string name="plans_placement">Localização</string>
+    <string name="plans_project">Projeto</string>
+    <string name="plans_choose_project">Escolher projeto</string>
+    <string name="plans_no_project">Sem projeto</string>
+    <string name="plans_nest_under_parent">Aninhar sob conversa pai</string>
+    <string name="plans_choose_parent">Escolher conversa pai</string>
+    <string name="plans_no_parent">Nenhum (nível superior)</string>
+    <string name="plans_selected_parent">Conversa pai selecionada</string>
 </resources>

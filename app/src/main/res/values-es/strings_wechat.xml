@@ -52,4 +52,10 @@
     <string name="wechat_later">Más adelante</string>
     <string name="wechat_footer">Mika no usa un servidor de retransmisión, pero necesita internet. Los mensajes pasan por WeChat; los modelos en la nube usan la configuración de red actual. Las credenciales del bot se cifran con Android Keystore y solo se guardan en este teléfono.</string>
     <string name="wechat_image_receive_failed">Mika no pudo recibir las imágenes, por lo que este mensaje no se envió a una tarea. Comprueba la conexión y vuelve a enviar hasta 8 imágenes, de un máximo de 10 MiB cada una.</string>
+    <string name="wechat_target_conversation">Conversación destino</string>
+    <string name="wechat_target_conversation_note">Vincúlalo a un chat de proyecto para compartir contexto y archivos con la app</string>
+    <string name="wechat_link_conversation_title">Vincular conversación de WeChat</string>
+    <string name="wechat_linked_conversation">Conversación vinculada</string>
+    <string name="wechat_dedicated_chat">Chat dedicado de WeChat</string>
+    <string name="wechat_dedicated_chat_option">Chat dedicado de WeChat (sin fusionar con la app)</string>
 </resources>

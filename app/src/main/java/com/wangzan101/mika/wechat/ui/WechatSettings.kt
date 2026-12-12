@@ -110,7 +110,6 @@ fun WechatSettingsScreen(runtime: WechatRuntime, onBack: () -> Unit) {
             runCatching { ConversationStore.shared(appContext).list(includeArchived = false) }.getOrDefault(emptyList())
         }
     }
-    val isZh = uiLocale().language == "zh"
     val loginFailedText = stringResource(R.string.wechat_login_failed)
     val expiredText = stringResource(R.string.wechat_qr_expired)
     val actionFailedText = stringResource(R.string.wechat_action_failed)
@@ -282,22 +281,24 @@ fun WechatSettingsScreen(runtime: WechatRuntime, onBack: () -> Unit) {
                 }
                 val projectNames = remember(projects) { projects.associate { it.id to it.name } }
                 val targetConv = remember(boundThreadId, conversations) { conversations.firstOrNull { it.id == boundThreadId } }
-                val targetLabel = remember(boundThreadId, targetConv, projectNames, isZh) {
+                val untitledText = stringResource(R.string.chat_untitled)
+                val linkedText = stringResource(R.string.wechat_linked_conversation)
+                val dedicatedText = stringResource(R.string.wechat_dedicated_chat)
+                val targetLabel = remember(boundThreadId, targetConv, projectNames, untitledText, linkedText, dedicatedText) {
                     when {
                         targetConv != null -> {
-                            val title = ChatCopy.plainTitle(targetConv.title).ifBlank { if (isZh) "未命名对话" else "Untitled" }
+                            val title = ChatCopy.plainTitle(targetConv.title).ifBlank { untitledText }
                             val pName = targetConv.projectId?.let(projectNames::get)
                             if (pName != null) "$pName · $title" else title
                         }
-                        boundThreadId != null && !boundThreadId!!.startsWith("wechat-") ->
-                            if (isZh) "已绑定主对话" else "Linked conversation"
-                        else -> if (isZh) "独立微信对话" else "Dedicated WeChat chat"
+                        boundThreadId != null && !boundThreadId!!.startsWith("wechat-") -> linkedText
+                        else -> dedicatedText
                     }
                 }
                 ListRow(
                     MikaIcons.Folder,
-                    if (isZh) "同步目标对话" else "Target conversation",
-                    note = if (isZh) "绑定到项目主对话后，微信与 App 共享上下文和工作区文件" else "Link to a project chat to share context & files with the app",
+                    stringResource(R.string.wechat_target_conversation),
+                    note = stringResource(R.string.wechat_target_conversation_note),
                     onClick = { pickingTarget = true },
                 ) {
                     RowValue(targetLabel)
@@ -335,10 +336,11 @@ fun WechatSettingsScreen(runtime: WechatRuntime, onBack: () -> Unit) {
         val c = MikaTheme.colors
         MikaDialog(
             onDismissRequest = { pickingTarget = false },
-            title = { Text(if (isZh) "选择微信同步对话" else "Link WeChat conversation") },
+            title = { Text(stringResource(R.string.wechat_link_conversation_title)) },
             text = {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val isIndependent = boundThreadId == null || boundThreadId!!.startsWith("wechat-")
+                    val untitledLabel = stringResource(R.string.chat_untitled)
                     Row(
                         Modifier.fillMaxWidth().clip(MikaShapes.Tile)
                             .clickable {
@@ -354,7 +356,7 @@ fun WechatSettingsScreen(runtime: WechatRuntime, onBack: () -> Unit) {
                     ) {
                         Icon(MikaIcons.Chats, null, Modifier.size(16.dp), tint = if (isIndependent) c.accent else c.ink2)
                         Text(
-                            if (isZh) "独立微信对话（不与 App 合并）" else "Dedicated WeChat chat",
+                            stringResource(R.string.wechat_dedicated_chat_option),
                             Modifier.weight(1f),
                             style = MikaType.Body,
                             color = if (isIndependent) c.accent else c.ink,
@@ -364,7 +366,7 @@ fun WechatSettingsScreen(runtime: WechatRuntime, onBack: () -> Unit) {
                     conversations.filter { !it.id.startsWith("wechat-") }.forEach { conv ->
                         val active = conv.id == boundThreadId
                         val pName = conv.projectId?.let(projectNames::get)
-                        val label = ChatCopy.plainTitle(conv.title).ifBlank { if (isZh) "未命名对话" else "Untitled" }
+                        val label = ChatCopy.plainTitle(conv.title).ifBlank { untitledLabel }
                         Row(
                             Modifier.fillMaxWidth().clip(MikaShapes.Tile)
                                 .clickable {

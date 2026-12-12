@@ -33,8 +33,6 @@ class CancelLeakDeviceTest {
         DeviceSupport.service()
         sh("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
         testTasks.modelFactory = { _, _ -> models[handed.getAndIncrement().coerceAtMost(ROUNDS - 1)] }
-        testTasks.lightModelFactory = { _, _ -> null }
-        testTasks.visionModelFactory = { _, _ -> null }
     }
 
     @After
@@ -43,8 +41,6 @@ class CancelLeakDeviceTest {
         pollUntil(15_000) { DeviceTaskState.busy.value.takeIf { !it } }
         sh("am force-stop $SETTINGS")
         testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-        testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-        testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
     }
 
     @Test

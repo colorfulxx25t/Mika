@@ -17,7 +17,7 @@ import com.wangzan101.mika.settings.Provider
 import com.wangzan101.mika.settings.ProviderConfig
 import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.connect
-import com.wangzan101.mika.settings.ensureConfig
+import com.wangzan101.mika.settings.ensureConfigId
 import com.wangzan101.mika.ui.theme.MikaTheme
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.crypto.KeyGenerator
@@ -49,7 +49,7 @@ class ConversationUsageContentDeviceTest {
     /** 连上一家只挂一个模型的服务商;返回 (服务商, 模型配置 id)。 */
     private fun ProviderStore.oneModel(name: String, host: String, model: String): Pair<Provider, String> {
         val p = connect(name, ProviderConfig.Kind.OpenAiCompat, "https://$host.test/v1", "key", listOf(ListedModel(model)))
-        return p to ensureConfig(p.id, model, caps)!!
+        return p to ensureConfigId(p.id, model, caps)!!
     }
 
     private fun show(store: ProviderStore?) {

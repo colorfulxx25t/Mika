@@ -82,8 +82,6 @@ class TaskServiceTest {
         // 这里的任务都从界面发起,提议第一个工具调用时会另问一次意图;一律答「要操作」,不占脚本
         models.forEach { it.intent = "ACT" }
         testTasks.modelFactory = { _, _ -> model }
-        testTasks.lightModelFactory = { _, _ -> null }
-        testTasks.visionModelFactory = { _, _ -> null }
     }
 
     @After
@@ -94,8 +92,6 @@ class TaskServiceTest {
         // 测试中途失败时设置可能还留在主屏:只结束这个测试自己挪过去的任务
         if (settingsTask >= 0 && shell.topTaskId(Display.DEFAULT_DISPLAY) == settingsTask) sh("am force-stop $SETTINGS")
         testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-        testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-        testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
     }
 
     private fun TaskState.running() = this !is TaskState.Succeeded && this !is TaskState.Failed && this !is TaskState.Cancelled
@@ -134,19 +130,6 @@ class TaskServiceTest {
      */
     @Test
     fun answerHandedOverWithoutReview() {
-        val lightChecks = AtomicInteger()
-        testTasks.lightModelFactory = { _, _ ->
-            object : ChatModel {
-                override val capabilities = Capabilities(toolCalls = false, vision = false, contextTokens = 8_000, reasoning = false)
-                override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
-                    // 配了轻量模型时,判意图、起标题先问它;别的只可能是核查,数下来
-                    if (SideCalls.isRole(system, "intent_gate") || SideCalls.isRole(system, "conversation_title"))
-                        return ModelReply(listOf(Part.Text(SideCalls.reply(system))), StopReason.EndTurn, null)
-                    if (SideCalls.isRole(system, "verifier")) lightChecks.incrementAndGet()
-                    return ModelReply(listOf(Part.Text(ScriptedModel.CANNOT_VERIFY)), StopReason.EndTurn, null)
-                }
-            }
-        }
         model.verdict = ScriptedModel.CANNOT_VERIFY
         start("测试任务")
         assertEquals(1, model.awaitCall().number)
@@ -155,7 +138,6 @@ class TaskServiceTest {
         model.answer("电量是 9731 毫安时")
         val end = pollUntil(15_000) { DeviceTaskState.state.value.takeIf { !it.running() } }
         assertTrue("$end", end is TaskState.Succeeded && end.answer == "电量是 9731 毫安时" && !end.reviewed && end.unconfirmed.isEmpty())
-        assertEquals(0, lightChecks.get())
         assertEquals(0, model.verifierRequests.get())
         pollUntil(10_000) { DeviceTaskState.busy.value.takeIf { !it } }
     }
@@ -289,57 +271,17 @@ class TaskServiceTest {
      */
     @Test
     fun stopLeavesASummaryAsTheAnswer() {
-        val asked = AtomicInteger()
-        val gate = java.util.concurrent.CountDownLatch(1)
-        testTasks.lightModelFactory = { _, _ ->
-            object : ChatModel {
-                override val capabilities = Capabilities(toolCalls = false, vision = false, contextTokens = 8_000, reasoning = false)
-                override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply {
-                    // 开局判意图的那一问答「要操作」,别的轻量调用只有写交代这一次
-                    if (SideCalls.isRole(system, "intent_gate")) return ModelReply(listOf(Part.Text("ACT")), StopReason.EndTurn, null)
-                    if (!SideCalls.isRole(system, "stop_summary")) throw IllegalStateException("not for this test")
-                    assertTrue(tools.isEmpty())
-                    asked.incrementAndGet()
-                    // 交代先别写完:看得到「正在整理」
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { gate.await(10, java.util.concurrent.TimeUnit.SECONDS) }
-                    return ModelReply(listOf(Part.Text("停止前打开了设置,还没看任何页面。")), StopReason.EndTurn, null)
-                }
-            }
-        }
         startWithSettingsOpen()
         val conversation = DeviceTaskState.conversationId.value!!
+        val runId = pollUntil(5_000) { DeviceTaskState.run(conversation)?.runId?.value }!!
         TaskService.cancel(context)
         assertEquals(TaskState.Cancelled, awaitState { !it.running() })
-        val runId = pollUntil(5_000) { DeviceTaskState.endedRunIds.value[conversation] }!!
-        assertTrue(runId in pollUntil(5_000) { DeviceTaskState.summarizing.value.takeIf { runId in it } }.orEmpty())
         val store = com.wangzan101.mika.chat.ConversationStore.shared(context)
-        // 先记下「已取消」,停止不等交代
-        val placeholder = pollUntil(5_000) { store.turns(conversation).lastOrNull { it.runId == runId } }!!
-        assertEquals("cancelled" to "已取消", placeholder.status to placeholder.outcome)
-        gate.countDown()
-        val turn = pollUntil(15_000) { store.turns(conversation).lastOrNull { it.runId == runId && it.outcome != "已取消" } }!!
-        assertEquals("停止前打开了设置,还没看任何页面。", turn.outcome)
-        assertEquals("cancelled", turn.status)
-        assertEquals(1, asked.get())
-        assertNotNull(pollUntil(5_000) { DeviceTaskState.summarizing.value.takeIf { runId !in it } })
-        pollUntil(10_000) { DeviceTaskState.busy.value.takeIf { !it } }
-
-        // 轻量模型出错、主模型交白卷:按记录直接拼
-        testTasks.lightModelFactory = { _, _ ->
-            object : ChatModel {
-                override val capabilities = Capabilities(toolCalls = false, vision = false, contextTokens = 8_000, reasoning = false)
-                override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =
-                    if (SideCalls.isRole(system, "intent_gate")) ModelReply(listOf(Part.Text("ACT")), StopReason.EndTurn, null) else throw IllegalStateException("down")
-            }
-        }
-        startWithSettingsOpen()
-        val second = DeviceTaskState.conversationId.value!!
-        val secondRun = pollUntil(5_000) { DeviceTaskState.run(second)?.runId?.value }!!
-        TaskService.cancel(context)
-        assertEquals(TaskState.Cancelled, awaitState { !it.running() })
-        val plain = pollUntil(20_000) { store.turns(second).lastOrNull { it.runId == secondRun && it.outcome != "已取消" } }!!
+        val plain = pollUntil(20_000) { store.turns(conversation).lastOrNull { it.runId == runId && it.outcome != "已取消" } }!!
         assertTrue(plain.outcome, plain.outcome.startsWith("已经停下,停止前做了这些:"))
-        assertEquals(1, model.summaryRequests.get())
+        assertEquals("cancelled", plain.status)
+        assertEquals(0, model.summaryRequests.get())
+        pollUntil(10_000) { DeviceTaskState.busy.value.takeIf { !it } }
     }
 
     // 绝不能在无人值守时启用:它会发 KEYCODE_SLEEP 让手机熄屏上锁,只有人能输入密码解锁。
@@ -396,13 +338,8 @@ class TaskServiceTest {
     fun scheduledPartialOutcomeKeepsOneShotPlan() {
         val id = "test-partial-trigger-${System.nanoTime()}"
         val plan = TriggerDefinition(id, "thread-$id", "执行部分结果测试", System.currentTimeMillis() + 86_400_000)
-        val judge = object : ChatModel {
-            override val capabilities = Capabilities(toolCalls = false, vision = false, contextTokens = 8_000, reasoning = false)
-            override suspend fun complete(system: String, messages: List<Message>, tools: List<ToolSpec>): ModelReply =
-                ModelReply(listOf(Part.Text("""{"outcome":"partial","reason":"只完成了一部分"}""")), StopReason.EndTurn, null)
-        }
         started++
-        testTasks.lightModelFactory = { _, _ -> judge }
+        model.outcomeReply = """{"outcome":"partial","reason":"只完成了一部分"}"""
         val flags = FeatureFlags.get(context)
         val oldQuit = flags.quitRequested()
         flags.setQuitRequested(false)
@@ -423,7 +360,7 @@ class TaskServiceTest {
             assertNotNull(TriggerRuntime.list(context).singleOrNull { it.id == id })
         } finally {
             TriggerRuntime.remove(context, id)
-            testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
+            model.outcomeReply = null
             flags.setQuitRequested(oldQuit)
         }
     }

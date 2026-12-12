@@ -139,7 +139,6 @@ fun PlanEditorDialog(
     var selectedParentId by remember(original?.id, initialParentId) { mutableStateOf(initialParentId) }
     var pickingProject by remember(original?.id) { mutableStateOf(false) }
     var pickingParent by remember(original?.id) { mutableStateOf(false) }
-    val isZh = locale.language == "zh"
 
     val nowMs = System.currentTimeMillis()
     val pickerZone = runCatching { ZoneId.of(draft.zone.trim()) }.getOrElse { ZoneId.systemDefault() }
@@ -204,7 +203,7 @@ fun PlanEditorDialog(
         val c = MikaTheme.colors
         MikaDialog(
             onDismissRequest = { pickingProject = false },
-            title = { Text(if (isZh) "选择所属项目" else "Choose project") },
+            title = { Text(tr(R.string.plans_choose_project)) },
             text = {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
@@ -224,7 +223,7 @@ fun PlanEditorDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(MikaIcons.Chats, null, Modifier.size(16.dp), tint = if (selectedProjectId == null) c.accent else c.ink2)
-                        Text(if (isZh) "不归属项目(独立对话)" else "No project", Modifier.weight(1f), style = MikaType.Body, color = if (selectedProjectId == null) c.accent else c.ink)
+                        Text(tr(R.string.plans_no_project), Modifier.weight(1f), style = MikaType.Body, color = if (selectedProjectId == null) c.accent else c.ink)
                         if (selectedProjectId == null) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
                     }
                     projects.forEach { p ->
@@ -262,7 +261,7 @@ fun PlanEditorDialog(
         }
         MikaDialog(
             onDismissRequest = { pickingParent = false },
-            title = { Text(if (isZh) "选择父对话" else "Choose parent chat") },
+            title = { Text(tr(R.string.plans_choose_parent)) },
             text = {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
@@ -276,13 +275,13 @@ fun PlanEditorDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(MikaIcons.Chats, null, Modifier.size(16.dp), tint = if (selectedParentId == null) c.accent else c.ink2)
-                        Text(if (isZh) "不挂载(项目顶层)" else "None (top level)", Modifier.weight(1f), style = MikaType.Body, color = if (selectedParentId == null) c.accent else c.ink)
+                        Text(tr(R.string.plans_no_parent), Modifier.weight(1f), style = MikaType.Body, color = if (selectedParentId == null) c.accent else c.ink)
                         if (selectedParentId == null) Icon(MikaIcons.Check, null, Modifier.size(16.dp), tint = c.accent)
                     }
                     filtered.forEach { conv ->
                         val active = conv.id == selectedParentId
                         val pName = conv.projectId?.let(projectNames::get)
-                        val title = ChatCopy.plainTitle(conv.title).ifBlank { if (isZh) "未命名对话" else "Untitled" }
+                        val title = ChatCopy.plainTitle(conv.title).ifBlank { tr(R.string.chat_untitled) }
                         Row(
                             Modifier.fillMaxWidth().clip(MikaShapes.Tile)
                                 .clickable {
@@ -385,17 +384,17 @@ fun PlanEditorDialog(
                         if (projects.isNotEmpty() || parentCandidates.isNotEmpty()) {
                             val projectNames = remember(projects) { projects.associate { it.id to it.name } }
                             val currentProjectLabel = selectedProjectId?.let(projectNames::get)
-                                ?: if (isZh) "不归属项目(独立对话)" else "No project"
+                                ?: tr(R.string.plans_no_project)
                             val currentParentLabel = selectedParentId?.let { pid ->
                                 parentCandidates.firstOrNull { it.id == pid }?.title?.let(ChatCopy::plainTitle)?.ifBlank { null }
-                                    ?: if (isZh) "已选父对话" else "Selected parent"
-                            } ?: if (isZh) "不挂载(项目顶层)" else "None (top level)"
-                            GroupLabel(if (isZh) "归属位置" else "Placement")
+                                    ?: tr(R.string.plans_selected_parent)
+                            } ?: tr(R.string.plans_no_parent)
+                            GroupLabel(tr(R.string.plans_placement))
                             GroupCard {
                                 if (projects.isNotEmpty()) {
                                     ListRow(
                                         MikaIcons.Folder,
-                                        if (isZh) "所属项目" else "Project",
+                                        tr(R.string.plans_project),
                                         first = true,
                                         onClick = { pickingProject = true },
                                     ) {
@@ -405,7 +404,7 @@ fun PlanEditorDialog(
                                 if (parentCandidates.isNotEmpty()) {
                                     ListRow(
                                         MikaIcons.Chats,
-                                        if (isZh) "挂到父对话下级" else "Nest under parent chat",
+                                        tr(R.string.plans_nest_under_parent),
                                         first = projects.isEmpty(),
                                         onClick = { pickingParent = true },
                                     ) {

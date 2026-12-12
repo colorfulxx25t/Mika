@@ -268,11 +268,18 @@ class WechatStore(
         return true
     }
 
-    /** 目标对话被删除时自动解除微信绑定,防止后续消息写入已删除墓碑会话。 */
+    /** 目标对话被删除时自动解除微信绑定并清理残留挂起消息,防止后续轮询卡死或写入墓碑会话。 */
     @Synchronized fun onConversationDeleted(conversationId: String) {
-        if (state.threads.values.none { it == conversationId }) return
+        val removedPeers = state.threads.filterValues { it == conversationId }.keys
+        val hasStalePending = state.pending.any {
+            it.peer.threadId == conversationId || (it.peer.channelId == WechatChannel.ID && it.peer.peerId in removedPeers)
+        }
+        if (removedPeers.isEmpty() && !hasStalePending) return
         val nextThreads = state.threads.filterValues { it != conversationId }
-        val next = state.copy(threads = nextThreads)
+        val nextPending = state.pending.filterNot {
+            it.peer.threadId == conversationId || (it.peer.channelId == WechatChannel.ID && it.peer.peerId in removedPeers)
+        }
+        val next = state.copy(threads = nextThreads, pending = nextPending)
         runCatching { saveState(next) }
         state = next
         refreshOwnerThread()

@@ -53,8 +53,6 @@ class RunTimelineDeviceTest {
         DeviceSupport.shell()
         DeviceSupport.service()
         testTasks.modelFactory = { _, _ -> model }
-        testTasks.lightModelFactory = { _, _ -> null }
-        testTasks.visionModelFactory = { _, _ -> null }
         compose.runOnUiThread { vm.newConversation() }
     }
 
@@ -63,8 +61,6 @@ class RunTimelineDeviceTest {
         TaskService.cancel(context)
         pollUntil(10_000) { DeviceTaskState.state.value.takeIf { it is TaskState.Succeeded || it is TaskState.Failed || it == TaskState.Cancelled || it == TaskState.Idle } }
         testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-        testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-        testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
     }
 
     @Test

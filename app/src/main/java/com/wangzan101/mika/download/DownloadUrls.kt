@@ -16,6 +16,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
  */
 object DownloadUrls {
     private val release = "${MikaLinks.RELEASES}/download/".toHttpUrl()
+    /** 离线语音包附件仍可从上游公开托管的 voice-models Release 拉取,仅用于语音包(suffix == null),不用于 APK 更新。 */
+    private val voicePackUpstreamRelease = "https://github.com/wangzan101/Mika/releases/download/voice-models-".toHttpUrl()
     private val commit = "[0-9a-f]{40}"
     /** 上游主机和它的固定提交路径形式:`/<作者>/<仓库>/resolve/<提交>/…`、`/<作者>/<仓库>/<提交>/…`。 */
     private val upstream = mapOf(
@@ -28,7 +30,9 @@ object DownloadUrls {
         val parsed = url.toHttpUrl()
         requireHttps(parsed)
         require(parsed.host == release.host)
-        require(parsed.encodedPath.startsWith(release.encodedPath))
+        val allowedPath = parsed.encodedPath.startsWith(release.encodedPath) ||
+            (suffix == null && parsed.encodedPath.startsWith(voicePackUpstreamRelease.encodedPath))
+        require(allowedPath)
         requireSuffix(parsed, suffix)
     }
 

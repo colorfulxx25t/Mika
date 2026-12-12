@@ -56,8 +56,6 @@ class ParallelDeviceTest {
         testTasks.modelFactory = { _, session ->
             synchronized(bySession) { bySession.getOrPut(session.id) { models[bySession.size.coerceAtMost(1)] } }
         }
-        testTasks.lightModelFactory = { _, _ -> null }
-        testTasks.visionModelFactory = { _, _ -> null }
     }
 
     @After
@@ -67,8 +65,6 @@ class ParallelDeviceTest {
         pollUntil(15_000) { DeviceTaskState.busy.value.takeIf { !it } }
         FeatureFlags.get(context).setSpeed(priorFlags)
         testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-        testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-        testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
     }
 
     private fun clockPackage(): String =

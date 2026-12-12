@@ -215,4 +215,21 @@ class ConversationDeleterTest {
         assertFalse(calls.any { it.startsWith("workspace:") })
         assertEquals("a", removedImportFor)
     }
+
+    @Test fun failedChildDeletionAbortsParentDeletionAndPreservesFailedWorkspace() = runTest {
+        val dir = tmp.newFolder()
+        val store = ConversationStore(dir).also {
+            it.append("a", Turn("父对话", "好了", "succeeded"))
+            it.append("c1", Turn("子对话", "好了", "succeeded"))
+            it.setDeskParent("c1", "a")
+        }
+        workspaces += "c1"
+        assertTrue(File(dir, "c1.json.tmp").mkdir())
+
+        assertTrue(runCatching { deleter(store).delete("a") }.exceptionOrNull() is IOException)
+        assertTrue("失败的子对话工作区必须保留供重试", "c1" in workspaces)
+        assertTrue("子对话未删净时父对话不能先行删掉", "a" in workspaces)
+        assertEquals(1, store.turns("a").size)
+        assertEquals(1, store.turns("c1").size)
+    }
 }

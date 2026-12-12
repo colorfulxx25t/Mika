@@ -47,13 +47,9 @@ class TaskLiveUpdateDeviceTest {
         }
         val env = testTasks
         val primary = env.modelFactory
-        val light = env.lightModelFactory
-        val vision = env.visionModelFactory
         check(!DeviceTaskState.busy.value)
         try {
             env.modelFactory = { _, _ -> model }
-            env.lightModelFactory = { _, _ -> null }
-            env.visionModelFactory = { _, _ -> null }
             TaskService.start(context, goal, thread)
             model.awaitCall()
             val running = awaitLabel("1/3 查票")
@@ -77,8 +73,6 @@ class TaskLiveUpdateDeviceTest {
                 pollUntil(10_000) { true.takeIf { !DeviceTaskState.busy.value } }
             }
             env.modelFactory = primary
-            env.lightModelFactory = light
-            env.visionModelFactory = vision
             ConversationStore.shared(context).delete(thread)
             nm.activeNotifications.filter { it.notification.contentIntent == target }.forEach { nm.cancel(it.tag, it.id) }
         }

@@ -141,4 +141,12 @@
     <string name="plans_exit_after_sub">Когда запланированная задача завершена и других задач нет, Mika закрывается и останавливает фоновые службы, включая подключение к компьютеру и WeChat. Следующая запланированная задача выполнится вовремя; откройте Mika, чтобы всё вернуть.</string>
     <string name="plans_screen_off_unsupported">Этот телефон не может работать на заблокированном экране (ниже Android 13). Шаги на телефоне подождут, пока вы его разблокируете</string>
     <string name="plans_screen_off_unsupported_value">Не поддерживается</string>
+    <string name="plans_placement">Размещение</string>
+    <string name="plans_project">Проект</string>
+    <string name="plans_choose_project">Выбрать проект</string>
+    <string name="plans_no_project">Без проекта</string>
+    <string name="plans_nest_under_parent">Вложить в родительский чат</string>
+    <string name="plans_choose_parent">Выбрать родительский чат</string>
+    <string name="plans_no_parent">Нет (верхний уровень)</string>
+    <string name="plans_selected_parent">Выбранный родительский чат</string>
 </resources>

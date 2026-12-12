@@ -64,29 +64,39 @@ class ConversationDeleter(
             activeTargets.forEach(cancelTasks)
             withTimeoutOrNull(stopWaitMs) { active.first { current -> current.none { it in targetSet } } }
         }
-        val deletedWithShared = withContext(io) {
+        val deletedWithShared = mutableListOf<Pair<String, Boolean>>()
+        var childFailure: Throwable? = null
+        withContext(io) {
             val allTargets = (targets + cascadeTargets(conversationId)).distinct()
             val sharedMain = isSharedWorkspace(conversationId)
-            forgetRemoteTasks(conversationId)
-            val result = mutableListOf<Pair<String, Boolean>>()
-            // 先删全部子对话,最后删父对话:中途失败也不遗留孤儿子对话
+            // 先删全部子对话,最后删父对话:任一子对话删除失败则中止,避免误删未成功移除对话的附件
             for (child in allTargets) {
                 if (child == conversationId) continue
                 val sharedChild = isSharedWorkspace(child)
-                forgetRemoteTasks(child)
-                runCatching { store.delete(child) }
-                result += child to sharedChild
+                val deleted = runCatching {
+                    forgetRemoteTasks(child)
+                    store.delete(child)
+                }
+                if (deleted.isSuccess) {
+                    deletedWithShared += child to sharedChild
+                } else {
+                    childFailure = deleted.exceptionOrNull()
+                    break
+                }
             }
-            store.delete(conversationId)
-            result += conversationId to sharedMain
-            result
+            if (childFailure == null) {
+                forgetRemoteTasks(conversationId)
+                store.delete(conversationId)
+                deletedWithShared += conversationId to sharedMain
+            }
         }
-        // Only clean up standalone attachments after history is removed; shared project workspaces stay intact.
+        // Only clean up standalone attachments for conversations whose history was actually removed; shared project workspaces stay intact.
         for ((id, shared) in deletedWithShared) {
             if (!shared) {
                 try { deleteWorkspace(id) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
             }
             try { onDeleted(id) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         }
+        childFailure?.let { throw it }
     }
 }

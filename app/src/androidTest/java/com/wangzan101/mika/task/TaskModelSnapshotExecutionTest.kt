@@ -19,7 +19,7 @@ import com.wangzan101.mika.settings.ProviderStore
 import com.wangzan101.mika.settings.RoleChoice
 import com.wangzan101.mika.settings.choose
 import com.wangzan101.mika.settings.connect
-import com.wangzan101.mika.settings.ensureConfig
+import com.wangzan101.mika.settings.ensureConfigId
 import com.wangzan101.mika.settings.removeProvider
 import com.wangzan101.mika.settings.setMainFallback
 import com.wangzan101.mika.settings.writeConfig
@@ -151,21 +151,21 @@ class TaskModelSnapshotExecutionTest {
 
     private fun createFixture(): Fixture {
         val old = Fixture.State(
-            providers.providers.value, providers.configs.value, providers.roles.value, providers.groups.value,
+            providers.providers.value, providers.configs.value, providers.roles.value,
         )
         val suffix = UUID.randomUUID().toString().take(8)
         val base = server.url("/v1").toString().trimEnd('/')
         val global = providers.connect("Snapshot Global $suffix", ProviderConfig.Kind.OpenAiCompat, base, "local",
             listOf(ListedModel("global-$suffix"))).also { createdProviders += it.id }
-        val globalId = providers.ensureConfig(global.id, "global-$suffix", caps())!!
+        val globalId = providers.ensureConfigId(global.id, "global-$suffix", caps())!!
         assertTrue(providers.choose(ModelRole.Main, RoleChoice.Model(globalId)))
         val selected = providers.connect("Snapshot Primary $suffix", ProviderConfig.Kind.OpenAiCompat, base, "local",
             emptyList(), untested = true).also { createdProviders += it.id }
-        val selectedId = providers.ensureConfig(selected.id, "selected-$suffix", caps())!!
+        val selectedId = providers.ensureConfigId(selected.id, "selected-$suffix", caps())!!
         assertTrue(providers.setMainFallback(0, selectedId))
         val fallback = providers.connect("Snapshot Fallback $suffix", ProviderConfig.Kind.OpenAiCompat, base, "local",
             listOf(ListedModel("fallback-$suffix"))).also { createdProviders += it.id }
-        val fallbackId = providers.ensureConfig(fallback.id, "fallback-$suffix", caps())!!
+        val fallbackId = providers.ensureConfigId(fallback.id, "fallback-$suffix", caps())!!
         assertTrue(providers.setMainFallback(1, fallbackId))
         return Fixture(old, selectedId, selected, "selected-$suffix", "fallback-$suffix", "global-$suffix")
     }
@@ -203,13 +203,11 @@ class TaskModelSnapshotExecutionTest {
             private val providerList: List<Provider>,
             private val configs: List<ProviderConfig>,
             private val roles: com.wangzan101.mika.settings.RoleChoices,
-            private val groups: List<com.wangzan101.mika.core.model.ModelGroup>,
         ) {
             fun applyTo(store: ProviderStore) {
                 store._providers.value = providerList
                 store._configs.value = configs
                 store._roles.value = roles
-                store._groups.value = groups
                 store.writeConfig()
             }
         }

@@ -72,8 +72,6 @@ class SteerEditingDeviceTest {
             }
         }
         app.tasks.modelFactory = { _, _ -> model }
-        app.tasks.lightModelFactory = { _, _ -> null }
-        app.tasks.visionModelFactory = { _, _ -> null }
         app.tasks.evalHooks.rememberMemory = false
         app.tasks.evalHooks.learnSkills = false
         conversation = app.conversations.newConversation()
@@ -93,8 +91,6 @@ class SteerEditingDeviceTest {
         pollUntil(15_000) { true.takeIf { !app.taskState.busy.value && app.taskState.summarizing.value.isEmpty() } }
         app.tasks.evalHooks.reset()
         app.tasks.modelFactory = TaskEnvironment.defaultModelFactory
-        app.tasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-        app.tasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
     }
 
     @Test fun withdrawalRemovesOnlyThatMessageBeforeModelPickup() {

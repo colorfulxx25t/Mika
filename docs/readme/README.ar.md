@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ 6d96cde7318e -->
+<!-- translated-from: README.md @ 013aec37d28b -->
 
 <div dir="rtl">
 
@@ -12,9 +12,9 @@
 
 يتحكم في التطبيقات، ويتصفح الويب، وينفّذ الشيفرات البرمجية، وينشئ الصور والفيديوهات، ويرد على المكالمات ويجريها، ويقرأ بيانات هاتفك ويكتبها. يعمل على شاشة خلفية مخفية، فتواصل استخدام هاتفك كالمعتاد.
 
-<a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="تنزيل APK" /></a> <a href="#ابدأ-في-ثلاث-خطوات"><img src="https://img.shields.io/badge/Get%20started-↓-555?style=for-the-badge" alt="ابدأ" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/Docs-Guide-555?style=for-the-badge" alt="التوثيق" /></a>
+<a href="https://github.com/colorfulxx25t/Mika/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="تنزيل APK" /></a> <a href="#ابدأ-في-ثلاث-خطوات"><img src="https://img.shields.io/badge/Get%20started-↓-555?style=for-the-badge" alt="ابدأ" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/Docs-Guide-555?style=for-the-badge" alt="التوثيق" /></a>
 
-<a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="النجوم" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=downloads&color=2ea043" alt="مرات التنزيل" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=version" alt="الإصدار" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: المركز الأول بين مستودعات Kotlin يوميًا وأسبوعيًا" /></a>
+<a href="https://github.com/colorfulxx25t/Mika"><img src="https://img.shields.io/github/stars/colorfulxx25t/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="النجوم" /></a> <a href="https://github.com/colorfulxx25t/Mika/releases"><img src="https://img.shields.io/github/downloads/colorfulxx25t/Mika/total?label=downloads&color=2ea043" alt="مرات التنزيل" /></a> <a href="https://github.com/colorfulxx25t/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/colorfulxx25t/Mika?include_prereleases&label=version" alt="الإصدار" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: المركز الأول بين مستودعات Kotlin يوميًا وأسبوعيًا" /></a>
 
 <sub>مفتوح المصدر ومجاني · بلا خادم · بلا root</sub>
 
@@ -101,14 +101,14 @@
 
 ## ابدأ في ثلاث خطوات
 
-1. **التثبيت**: نزّل ملف APK من [صفحة الإصدارات (Releases)](https://github.com/wangzan101/Mika/releases/latest).
+1. **التثبيت**: نزّل ملف APK من [صفحة الإصدارات (Releases)](https://github.com/colorfulxx25t/Mika/releases/latest).
 2. **ربط نموذج**: في الإعدادات › النموذج، أدخل مفتاح API، أو سجّل الدخول ببساطة بحساب ChatGPT أو xAI أو OpenRouter ([النماذج وتسجيل الدخول](../models.en.md)). تُحتسب تكلفة النماذج بأسعار مزوّدها؛ أما Mika نفسه فمجاني.
 3. **للتحكم في تطبيقات الهاتف**: اتبع معالج «إعداد التحكم بالهاتف» في الإعدادات، واقرن «تصحيح الأخطاء اللاسلكي» على الهاتف مرة واحدة ([دليل الإعداد](../setup-guide.en.md)). تخطَّ هذه الخطوة إن كنت تريد المحادثة والويب والملفات فقط.
 
 ثم جرّب أن تقول: «اضبط منبهين غدًا صباحًا على 9:40 و 10:00».
 
 > 💡 هل لديك حاسوب قريب؟ أرسل هذه الرسالة إلى وكيل الذكاء الاصطناعي عليه وسيُعدّ كل شيء نيابةً عنك:<br/>
-> `Follow https://github.com/wangzan101/Mika/blob/main/docs/install-with-agent.en.md to install Mika on the Android phone connected over USB.`
+> `Follow https://github.com/colorfulxx25t/Mika/blob/main/docs/install-with-agent.en.md to install Mika on the Android phone connected over USB.`
 
 ## والمزيد
 
@@ -147,7 +147,7 @@
 
 ## الهواتف المدعومة
 
-تعمل المحادثة والويب والملفات بدءًا من Android 10؛ ويتطلب التحكم في التطبيقات Android 12، و**يُنصح بـ Android 14 أو أحدث**. لست متأكدًا من أن هاتفك مناسب؟ شغّل الإعدادات › متقدم › الاسترداد والإصلاح › **فحص التوافق الذاتي**: يستغرق نحو دقيقة، ويمكنك [إرسال النتائج إلينا](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) بنقرة واحدة.
+تعمل المحادثة والويب والملفات بدءًا من Android 10؛ ويتطلب التحكم في التطبيقات Android 12، و**يُنصح بـ Android 14 أو أحدث**. لست متأكدًا من أن هاتفك مناسب؟ شغّل الإعدادات › متقدم › الاسترداد والإصلاح › **فحص التوافق الذاتي**: يستغرق نحو دقيقة، ويمكنك [إرسال النتائج إلينا](https://github.com/colorfulxx25t/Mika/issues/new?template=device-report.yml) بنقرة واحدة.
 
 <details>
 <summary>المتطلبات بالتفصيل</summary>
@@ -180,7 +180,7 @@
 
 **هل التطبيق متوفر بالعربية؟** نعم. تتوفر واجهة التطبيق بالعربية والإنجليزية والفارسية والصينية المبسطة والصينية التقليدية واليابانية والكورية والإسبانية والبرتغالية والروسية والإندونيسية والتركية والفيتنامية، وتتبع لغة النظام، ويمكن تغييرها من الإعدادات › اللغة والمظهر. المعرفة المدمجة الخاصة بالتطبيقات والمواقع مكتوبة بالصينية، لكن ذلك لا يقيّدك: فالنموذج يقرؤها جيدًا، ويمكنك التحدث إلى Mika بالعربية.
 
-**من أين تأتي التحديثات؟** من [صفحة الإصدارات (Releases)](https://github.com/wangzan101/Mika/releases) في هذا المستودع فقط؛ ويمكنك أيضًا الترقية من داخل التطبيق عبر حول Mika › التحقق من وجود تحديثات.
+**من أين تأتي التحديثات؟** من [صفحة الإصدارات (Releases)](https://github.com/colorfulxx25t/Mika/releases) في هذا المستودع فقط؛ ويمكنك أيضًا الترقية من داخل التطبيق عبر حول Mika › التحقق من وجود تحديثات.
 
 المزيد من الإجابات في [الأسئلة الشائعة](../faq.en.md).
 
@@ -209,28 +209,10 @@ flowchart LR
 
 - **التوثيق**: كل الوثائق وترتيب القراءة المقترح موجودة في [فهرس الوثائق](../README.en.md)
 - **المجتمع**: انضم إلى [مجموعة الدردشة على X](https://x.com/i/chat/group_join/g2116926829198246025/48B52j5svL)؛ وللتواصل مع المطوّر عبر WeChat، امسح رمز QR داخل التطبيق من حول Mika › التواصل مع المطوّر (واذكر Mika في طلبك)
-- **تابع المطوّر**: X ‏[@wangzan101](https://x.com/wangzan101)
-- **الإبلاغ عن مشكلة**: [افتح issue](https://github.com/wangzan101/Mika/issues/new/choose)؛ ويمكن لخيار حول Mika › إرسال ملاحظات في التطبيق إرفاق معلومات التشخيص
+- **الإبلاغ عن مشكلة**: [افتح issue](https://github.com/colorfulxx25t/Mika/issues/new/choose)؛ ويمكن لخيار حول Mika › إرسال ملاحظات في التطبيق إرفاق معلومات التشخيص
 - **المساهمة**: أسهل بداية هي إضافة معرفة باستخدام تطبيق أو موقع (نص عادي، لا حاجة إلى كتابة شيفرة)؛ والمساهمات البرمجية مرحَّب بها أيضًا، راجع [دليل المساهمة](../../.github/CONTRIBUTING.md)
 
 <p align="center">⭐ إن وفّر عليك Mika وقتًا، فامنحه نجمة — فهذا يساعد مزيدًا من الناس على اكتشافه.</p>
-
-## سجل النجوم
-
-<a href="https://star-history.com/#wangzan101/Mika&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="مخطط سجل النجوم" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
-  </picture>
-</a>
-
-## المساهمون
-
-شكرًا لكل من ساعد في بناء Mika:
-
-<a href="https://github.com/wangzan101/Mika/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="المساهمون" />
-</a>
 
 ## الترخيص
 

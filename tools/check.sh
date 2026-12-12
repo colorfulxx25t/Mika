@@ -5,6 +5,7 @@
 # 需要：core、app 要 JDK 17；app 另要 Android SDK；cli 要 Python 3.10+；relay 要 Go。
 set -euo pipefail
 cd "$(dirname "$0")/.."
+[ -x ./gradlew ] || chmod +x ./gradlew
 PY="${PYTHON:-python3}"
 
 core() {

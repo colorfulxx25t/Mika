@@ -143,4 +143,12 @@
     <string name="plans_exit_after_sub">عند انتهاء مهمة مجدولة وعدم وجود مهمة أخرى قيد التشغيل، يخرج Mika ويوقف خدماته في الخلفية، بما فيها الاتصال بالكمبيوتر وWeChat. تعمل المهمة المجدولة التالية في موعدها؛ افتح Mika لاستعادة كل شيء.</string>
     <string name="plans_screen_off_unsupported">لا يمكن لهذا الهاتف العمل وهو مقفل (أقدم من Android 13). تنتظر خطوات الهاتف حتى تفتح القفل</string>
     <string name="plans_screen_off_unsupported_value">غير مدعوم</string>
+    <string name="plans_placement">الموضع</string>
+    <string name="plans_project">المشروع</string>
+    <string name="plans_choose_project">اختر مشروعًا</string>
+    <string name="plans_no_project">بدون مشروع</string>
+    <string name="plans_nest_under_parent">إدراج تحت محادثة رئيسية</string>
+    <string name="plans_choose_parent">اختر المحادثة الرئيسية</string>
+    <string name="plans_no_parent">بلا (المستوى الأعلى)</string>
+    <string name="plans_selected_parent">المحادثة الرئيسية المحددة</string>
 </resources>

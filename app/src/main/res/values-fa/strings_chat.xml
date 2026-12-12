@@ -341,4 +341,10 @@
     <string name="chat_edited_resend">ارسال دوباره</string>
     <string name="chat_resend_edited_title">ارسال دوباره پیام ویرایش‌شده</string>
     <string name="chat_hide_edits">پنهان کردن ویرایش‌ها</string>
+    <string name="drawer_badge_wechat">WeChat</string>
+    <string name="drawer_badge_plan">برنامه</string>
+    <string name="drawer_move_to_project">انتقال به پروژه</string>
+    <string name="drawer_no_project_standalone">بدون پروژه (مستقل)</string>
+    <string name="drawer_delete_children_notice">%1$d گفت‌وگوی زیرمجموعه نیز حذف خواهد شد.</string>
+    <string name="chat_untitled">بدون عنوان</string>
 </resources>

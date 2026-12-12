@@ -326,4 +326,10 @@
     <string name="chat_edited_resend">다시 보내기</string>
     <string name="chat_resend_edited_title">수정한 메시지 다시 보내기</string>
     <string name="chat_hide_edits">수정 내역 숨기기</string>
+    <string name="drawer_badge_wechat">WeChat</string>
+    <string name="drawer_badge_plan">계획</string>
+    <string name="drawer_move_to_project">프로젝트로 이동</string>
+    <string name="drawer_no_project_standalone">프로젝트 없음 (독립 대화)</string>
+    <string name="drawer_delete_children_notice">하위 대화 %1$d개도 함께 삭제됩니다.</string>
+    <string name="chat_untitled">제목 없는 대화</string>
 </resources>

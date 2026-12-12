@@ -47,8 +47,6 @@ class MuteDeviceTest {
         muteWas = FeatureFlags.get(context).muteTarget()
         FeatureFlags.get(context).setMuteTarget(true)
         testTasks.modelFactory = { _, _ -> model }
-        testTasks.lightModelFactory = { _, _ -> null }
-        testTasks.visionModelFactory = { _, _ -> null }
     }
 
     @After
@@ -57,8 +55,6 @@ class MuteDeviceTest {
         pollUntil(15_000) { DeviceTaskState.busy.value.takeIf { !it } }
         FeatureFlags.get(context).setMuteTarget(muteWas)
         testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-        testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-        testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
         shell.setAudioMode(clock, "allow")
         DeviceSupport.resetScreens(SETTINGS, clock)
     }

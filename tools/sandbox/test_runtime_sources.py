@@ -64,7 +64,7 @@ class WheelsTest(unittest.TestCase):
                     # sys.exit("message") exits 1 and the interpreter prints the message to stderr;
                     # in-process neither happens, so the helper does both to keep the reading honest.
                     code, _ = 1, err.write(f"{stop.code}\n")
-        listing = sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file())
+        listing = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
         return code, out_text.getvalue(), index, listing, err.getvalue()
 
     def test_a_copyleft_wheel_contributes_its_source(self):

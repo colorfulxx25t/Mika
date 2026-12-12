@@ -95,7 +95,7 @@ internal fun ConversationMenu(
     onMoveToProject: (() -> Unit)? = null,
 ) {
     val c = MikaTheme.colors
-    val moveLabel = if (uiLocale().language == "zh") "移至项目" else "Move to project"
+    val moveLabel = stringResource(R.string.drawer_move_to_project)
     LongPressMenu(
         bounds, progress, pane = stringResource(R.string.drawer_actions), tag = "drawer-menu",
         entries = listOfNotNull(

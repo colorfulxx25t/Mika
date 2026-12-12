@@ -326,4 +326,10 @@
     <string name="chat_edited_resend">重发</string>
     <string name="chat_resend_edited_title">重新发送已编辑的消息</string>
     <string name="chat_hide_edits">收起编辑</string>
+    <string name="drawer_badge_wechat">微信</string>
+    <string name="drawer_badge_plan">计划</string>
+    <string name="drawer_move_to_project">移至项目</string>
+    <string name="drawer_no_project_standalone">不归属项目（独立对话）</string>
+    <string name="drawer_delete_children_notice">将同时删除 %1$d 条下级子对话。</string>
+    <string name="chat_untitled">未命名对话</string>
 </resources>

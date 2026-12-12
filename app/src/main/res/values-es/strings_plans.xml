@@ -140,4 +140,12 @@
     <string name="plans_exit_after_sub">Cuando termina una tarea programada y no hay otra en curso, Mika se cierra y detiene sus servicios en segundo plano, incluida la conexión con el ordenador y WeChat. La siguiente tarea programada se ejecuta a su hora; abre Mika para restaurarlo todo.</string>
     <string name="plans_screen_off_unsupported">Este teléfono no puede ejecutarse bloqueado (anterior a Android 13). Los pasos del teléfono esperan a que lo desbloquees</string>
     <string name="plans_screen_off_unsupported_value">No compatible</string>
+    <string name="plans_placement">Ubicación</string>
+    <string name="plans_project">Proyecto</string>
+    <string name="plans_choose_project">Elegir proyecto</string>
+    <string name="plans_no_project">Sin proyecto</string>
+    <string name="plans_nest_under_parent">Anidar bajo chat principal</string>
+    <string name="plans_choose_parent">Elegir chat principal</string>
+    <string name="plans_no_parent">Ninguno (nivel superior)</string>
+    <string name="plans_selected_parent">Chat principal seleccionado</string>
 </resources>

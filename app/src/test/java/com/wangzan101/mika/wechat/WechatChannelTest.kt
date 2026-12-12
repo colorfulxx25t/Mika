@@ -398,4 +398,33 @@ class WechatChannelTest {
             assertEquals(SendOutcome.Uncertain, channel.send(peer, delivery))
         }
     }
+
+    @Test fun stalePendingForUnacceptedThreadIsDroppedAndDoesNotBlockNewUpdates() = runTest {
+        MockWebServer().use { server ->
+            server.start(InetAddress.getByName("127.0.0.1"), 0)
+            val store = WechatStore(tmp.newFolder(), cipher)
+            store.saveAccount(WechatAccount("token", server.url("/").toString(), "bot", "owner"))
+            store.setEnabled(true)
+            // 模拟历史遗留的一条旧线程挂起消息(当前绑定已指向其他对话)
+            val stalePeer = ChannelPeer(WechatChannel.ID, "owner", "deleted-thread")
+            assertTrue(store.journal("stale-1", stalePeer, "旧消息"))
+            store.setOwnerThread("active-thread")
+            // 再手工塞入一条不属于当前绑定线程的孤儿挂起记录
+            assertTrue(store.journal("orphan-1", ChannelPeer(WechatChannel.ID, "stranger", "other-thread"), "孤儿消息"))
+
+            val channel = WechatChannel(store, WechatApi(OkHttpClient(), "0.1.35"), log = {})
+            val received = mutableListOf<ChannelInput>()
+            channel.start(ChannelInputSink { received += it })
+            server.enqueue(response("""{"get_updates_buf":"next","msgs":[
+                {"message_id":"fresh-1","from_user_id":"owner","message_type":1,"item_list":[{"type":1,"text_item":{"text":"新消息"}}]}
+            ]}"""))
+
+            val updates = channel.pollOnce()
+
+            assertNotNull(updates)
+            assertEquals("next", store.cursor())
+            assertEquals(listOf("stale-1", "fresh-1"), received.map { (it as ChannelInput.Text).messageId })
+            assertTrue(store.pending().none { it.messageId == "orphan-1" })
+        }
+    }
 }

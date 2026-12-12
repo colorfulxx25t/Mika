@@ -50,8 +50,6 @@ class SandboxTaskDeviceTest {
         DeviceSupport.service()
         sh("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
         testTasks.modelFactory = { _, _ -> model }
-        testTasks.lightModelFactory = { _, _ -> null }
-        testTasks.visionModelFactory = { _, _ -> null }
         watch.launch { DeviceTaskState.state.collect { states += it } }
     }
 
@@ -60,8 +58,6 @@ class SandboxTaskDeviceTest {
         TaskService.cancel(context)
         pollUntil(15_000) { DeviceTaskState.busy.value.takeIf { !it } }
         testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-        testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-        testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
     }
 
     private fun lastToolResult(call: ScriptedModel.Call): String =
@@ -111,7 +107,6 @@ class SandboxTaskDeviceTest {
     @Test fun liveModelUsesSandboxForArithmetic() {
         assumeTrue("pass -e liveSandbox 1 to run", args.getString("liveSandbox") == "1")
         testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-        testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
         TaskService.start(context, "把 1 到 100 的平方和算出来", "sandbox-live-${UUID.randomUUID()}")
         val end = awaitEnd(300_000)
         val tools = states.mapNotNull { (it as? TaskState.Running)?.tool }.distinct()

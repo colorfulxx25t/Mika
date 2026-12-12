@@ -75,8 +75,8 @@ class WechatRuntime(
     override fun isRevoked(e: Exception) = e is WechatHttpException && (e.httpCode == 401 || e.httpCode == 403)
 
     override suspend fun runSession(connected: () -> Unit) {
-        channel.pollOnce()
-        connected()
+        val updates = channel.pollOnce()
+        if (updates != null) connected() else delay(1_000)
     }
 
     override fun setEnabled(enabled: Boolean) {

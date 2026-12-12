@@ -401,4 +401,10 @@
     <string name="chat_edited_resend">إعادة الإرسال</string>
     <string name="chat_resend_edited_title">إعادة إرسال الرسالة المعدّلة</string>
     <string name="chat_hide_edits">إخفاء التعديلات</string>
+    <string name="drawer_badge_wechat">WeChat</string>
+    <string name="drawer_badge_plan">خطة</string>
+    <string name="drawer_move_to_project">نقل إلى مشروع</string>
+    <string name="drawer_no_project_standalone">بدون مشروع (مستقل)</string>
+    <string name="drawer_delete_children_notice">سيتم أيضًا حذف %1$d محادثة فرعية.</string>
+    <string name="chat_untitled">بدون عنوان</string>
 </resources>

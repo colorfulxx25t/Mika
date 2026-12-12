@@ -9,14 +9,14 @@ Mika doesn't come with a model; it uses a model provider you choose. Enter an AP
 Open "Models" (模型) in Settings (the app also walks you through this on first launch). Presets for many common providers are built in; the list is under "Supported model providers" in the [README](../README.md). For any other provider pick Custom (自定义), which takes any OpenAI-compatible, Anthropic, Gemini or OpenAI Responses endpoint.
 
 1. Add a provider: pick a preset, or pick Custom and enter the endpoint URL; enter your API key. For servers you run yourself, such as Ollama or LM Studio, the address is prefilled with the default port; change it to that machine’s address, and the key is optional.
-2. Tap “Test and save” to fetch and save the provider’s model list. If there’s no main model yet (initial setup or your first provider), Mika also asks the recommended model (or the model name you typed) to call a test tool once and makes it the main model only if that works; if it fails, the provider is still saved, the reason is shown and you get a “Choose main model” link. If the provider has no catalog, enter the model ID from its documentation and choose “Don’t test, save anyway”. Whenever you later choose a main model, Mika first asks exactly that model to call a test tool and switches only if it works; otherwise the previous main model stays. Only the current main model is not tested again; switching a speech-only model back to main tests it again. Picking a vision, light or fallback model from the list makes no test call. Any model name you type yourself (for any role or fallback slot, including under “Use as” in provider details) is test-called once before it takes effect; a vision model passes with a plain reply. A main-model fallback picked from a provider saved without testing is test-called too. Choosing a model group as the main model, and the main model set automatically after an account sign-in, are not test-called.
-3. The main model must support tool calling. Optional: a vision model (understands the UI and finds buttons in screenshots), a light model (anything cheap and fast; handles small jobs like judging task outcomes and extracting memories) and speech to text (see below).
+2. Tap “Test and save” to fetch and save the provider’s model list. If there’s no main model yet (initial setup or your first provider), Mika also asks the recommended model (or the model name you typed) to call a test tool once and makes it the main model only if that works; if it fails, the provider is still saved, the reason is shown and you get a “Choose main model” link. If the provider has no catalog, enter the model ID from its documentation and choose “Don’t test, save anyway”. Whenever you later choose a main model, Mika first asks exactly that model to call a test tool and switches only if it works; otherwise the previous main model stays. Only the current main model is not tested again; switching a speech-only model back to main tests it again. Picking a fallback model from the list makes no test call. Any model name you type yourself (for the main model or fallback slot, including under “Use as” in provider details) is test-called once before it takes effect. A main-model fallback picked from a provider saved without testing is test-called too. The main model set automatically after an account sign-in is not test-called.
+3. This custom fork uses a **single multimodal main-model end-to-end architecture**: chat, tool calls, screenshot understanding, and background memory/skill learning all run on the **main model**. Separate Vision, Light, and Model Group slots have been removed. Speech-to-text and TTS models can still be configured under Voice settings (see below).
 
-To configure speech synthesis, open the model in the provider details and turn on “Speech only (TTS)”. Models marked speech only appear only in Voice model settings and are no longer used for chat; if the model is in use as a main, vision, light or fallback model, Mika first asks you to confirm which roles will be cleared. In Voice model settings, select the provider, model and voice, then play a test line. To use the model for chat again, open it in provider details and choose a role under “Use as”, or turn off “Speech only”; if the voice model was using it, you’re told the voice model was cleared.
+To configure speech synthesis, open the model in the provider details and turn on “Speech only (TTS)”. Models marked speech only appear only in Voice model settings and are no longer used for chat; if the model is in use as the main or fallback model, Mika first asks you to confirm which slots will be cleared. In Voice model settings, select the provider, model and voice, then play a test line. To use the model for chat again, open it in provider details and choose “Use as → Main model”, or turn off “Speech only”; if the voice model was using it, you’re told the voice model was cleared.
 
-The first three roles: the **main model** (does the work; must support tool calling), the **vision model** (describes the UI and locates things in screenshots; off by default on a fresh install, or choose "use main model"), and the **light model** (small jobs like judging outcomes, extracting memories and understanding intent; defaults to the main model). For exactly what "Test and save" tries and where the capability tags on the model list come from, see [model configuration details](../.github/CONTRIBUTING.md#model-configuration-details) in the contributing guide.
+The primary role is the **main model** (handles chat, tool calling, visual screen understanding, and post-task learning; choose a multimodal tool-capable model), optionally backed by ordered **fallback models**. For exactly what "Test and save" tries and where the capability tags on the model list come from, see [model configuration details](../.github/CONTRIBUTING.md#model-configuration-details) in the contributing guide.
 
-Whether a model can see images: if the provider's model list says, Mika goes by that; if it doesn't (many relays and self-hosted services don't), the preset's initial value applies, and a custom provider is assumed not to see. Tap a model on the provider's page and the sheet has a "Can see images" switch: what you set wins, even over the list. When the main model can see, screenshots go straight to it instead of costing a separate vision call. Picking the main model itself as the vision model (or choosing "use main model") also counts as saying the main model can see; switching away undoes it.
+Whether a model can see images: if the provider's model list says, Mika goes by that; if it doesn't (many relays and self-hosted services don't), the preset's initial value applies, and a custom provider is assumed not to see. Tap a model on the provider's page and the sheet has a "Can see images" switch: what you set wins, even over the list. When the main model can see, screenshots (with an optional 0–999 coordinate grid) go straight to it end-to-end.
 
 ### OpenDesign Go
 
@@ -28,7 +28,7 @@ When using the official DeepSeek API, turn on **Show task cost** under **Setting
 
 ## Jev decision model (optional)
 
-Configure it separately in **Settings › Models › Decision model · Jev**. It is off by default and does not change your main, vision or light model selections.
+Configure it separately in **Settings › Models › Decision model · Jev**. It is off by default and does not change your main model selection.
 
 | Provider | Complete request URL | Default model ID |
 |---|---|---|
@@ -144,26 +144,11 @@ A provider can have several keys: separate them with commas, semicolons or new l
 
 ## Fallback models
 
-Under a role card in **Settings › Models** you can add fallback models for the main model and other roles, in order; they take over when the main model is unavailable.
+Under the main model card in **Settings › Models** you can add fallback models in order; they take over when the main model is unavailable.
 
 - Rate limits, server 5xx errors, network errors, an invalid key, exhausted quota, a missing or unavailable model, no tool support or an expired sign-in move on to the next fallback. Content refusals, an over-long context and malformed requests do not; the error is reported as is.
 - Once a task has switched to a fallback, the rest of that task uses it; the next task starts from the main model again.
 - If the whole chain fails, the error says what went wrong with the main model and with each fallback.
-
-## Model groups
-
-Put several models, from different providers if you like, into a group. Wherever you pick the main, vision or light model, groups are listed next to single models and can be picked directly.
-
-- **Where**: "Model groups" on the Settings › Models page. A new group gets a name (for example "Main with fallback"), a strategy and members; members can be moved up or down to set priority, paused, given their own context setting, or removed.
-- **Strategies**:
-  - Switch in order (default): use the next model only when the previous one fails.
-  - Rotate by conversation: each new conversation is assigned a member and then stays on it.
-  - Fastest recently: prefer the member with the best recent success rate and latency.
-- **Keep one model per conversation**: on by default; switches only on failure, to avoid changing the prompt prefix.
-- **What happens on failure**: rate limits, server errors, network errors, an invalid key, exhausted quota, an unavailable model, no tool support or an expired sign-in first retry the same model, then move to the next member. Content refusals, an over-long context and malformed requests do not switch. A group only sends the request to another provider after a failure; the same request is never sent to several providers in parallel. If every member fails and the role also has fallback models, the fallbacks take over.
-- **Requirements**: a main-model group can only hold models that can call tools; a vision group needs at least one model that can see images.
-- **Privacy**: if a member fails, that request (screenshots included) may be sent to another provider in the group.
-- Deleting a group puts the roles that used it back to unset, none, or the main model.
 
 ## ChatGPT reports a workspace access error after switching accounts
 
@@ -172,7 +157,7 @@ If the browser says the app is only available to members of its workspace and sh
 ChatGPT **Sign out** in Mika keeps the registered `client_id` so the same account can sign in again. If you intend to switch to a different account or workspace, repeatedly signing out and back in may keep using the old binding. To create a new connection:
 
 1. Return to Mika and cancel any pending sign-in.
-2. Note your main, vision and light model selections.
+2. Note your main and fallback model selections.
 3. Open **Settings › Models › ChatGPT** and confirm **Delete this provider** at the bottom. This removes that provider's local credentials, model configurations and registration ID; roles using it need to be selected again. Conversations stay on the phone. You do not need to uninstall Mika or clear all app data.
 4. Add ChatGPT again, tap **Continue with ChatGPT**, choose the intended account and workspace in the browser, complete authorization, and return to Mika.
 5. Select the models for your roles again and send a short request to verify inference. A model list confirms sign-in and model listing, not a successful inference request.

@@ -103,10 +103,9 @@ internal fun MoveToProjectDialog(
     onDismiss: () -> Unit,
 ) {
     val c = MikaTheme.colors
-    val isZh = uiLocale().language == "zh"
     MikaDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isZh) "移至项目" else "Move to project") },
+        title = { Text(stringResource(R.string.drawer_move_to_project)) },
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
@@ -118,7 +117,7 @@ internal fun MoveToProjectDialog(
                 ) {
                     Icon(MikaIcons.Chats, null, Modifier.size(16.dp), tint = c.ink2)
                     Text(
-                        if (isZh) "不归属项目(独立对话)" else "No project (standalone)",
+                        stringResource(R.string.drawer_no_project_standalone),
                         Modifier.weight(1f),
                         style = MikaType.Body,
                         color = if (currentProjectId == null) c.accent else c.ink,

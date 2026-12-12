@@ -138,4 +138,12 @@
     <string name="plans_exit_after_sub">Khi một tác vụ hẹn giờ xong và không còn tác vụ nào khác đang chạy, Mika sẽ thoát và dừng các dịch vụ nền, kể cả kết nối máy tính và WeChat. Tác vụ hẹn giờ tiếp theo vẫn chạy đúng giờ; mở Mika để khôi phục tất cả.</string>
     <string name="plans_screen_off_unsupported">Điện thoại này không thể tự chạy khi đang khóa (dưới Android 13). Các bước trên điện thoại sẽ chờ bạn mở khóa</string>
     <string name="plans_screen_off_unsupported_value">Không hỗ trợ</string>
+    <string name="plans_placement">Vị trí lưu</string>
+    <string name="plans_project">Dự án</string>
+    <string name="plans_choose_project">Chọn dự án</string>
+    <string name="plans_no_project">Không thuộc dự án</string>
+    <string name="plans_nest_under_parent">Đặt dưới cuộc trò chuyện cha</string>
+    <string name="plans_choose_parent">Chọn cuộc trò chuyện cha</string>
+    <string name="plans_no_parent">Không (cấp cao nhất)</string>
+    <string name="plans_selected_parent">Cuộc trò chuyện cha đã chọn</string>
 </resources>

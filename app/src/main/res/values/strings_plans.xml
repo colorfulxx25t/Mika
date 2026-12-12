@@ -139,4 +139,12 @@
     <string name="plans_exit_after_sub">When a scheduled task finishes and nothing else is running, Mika quits and stops its background services, including the computer connection and WeChat. The next scheduled task still runs on time; open Mika to bring everything back.</string>
     <string name="plans_screen_off_unsupported">This phone can\'t run while locked (below Android 13). Phone steps wait until you unlock</string>
     <string name="plans_screen_off_unsupported_value">Not supported</string>
+    <string name="plans_placement">Placement</string>
+    <string name="plans_project">Project</string>
+    <string name="plans_choose_project">Choose project</string>
+    <string name="plans_no_project">No project</string>
+    <string name="plans_nest_under_parent">Nest under parent chat</string>
+    <string name="plans_choose_parent">Choose parent chat</string>
+    <string name="plans_no_parent">None (top level)</string>
+    <string name="plans_selected_parent">Selected parent</string>
 </resources>

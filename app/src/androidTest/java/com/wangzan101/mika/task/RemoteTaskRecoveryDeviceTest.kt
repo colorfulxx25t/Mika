@@ -184,8 +184,6 @@ class RemoteTaskRecoveryDeviceTest {
         var chat: String? = null
         try {
             testTasks.modelFactory = { _, _ -> model }
-            testTasks.lightModelFactory = { _, _ -> null }
-            testTasks.visionModelFactory = { _, _ -> null }
             if (driver != null) {
                 ui.runOnIdle { app.mcp.setUsbEnabled(true) }
                 ui.waitUntil(30_000) { app.mcp.state.value is McpServerState.Listening }
@@ -237,8 +235,6 @@ class RemoteTaskRecoveryDeviceTest {
         } finally {
             pool.shutdownNow()
             testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-            testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-            testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
             if (driver != null && !usb) ui.runOnIdle { app.mcp.setUsbEnabled(false) }
             chat?.let { runBlocking { app.conversationDeleter.delete(it) } }
         }

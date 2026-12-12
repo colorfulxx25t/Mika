@@ -138,4 +138,12 @@
     <string name="plans_exit_after_sub">定时任务跑完、没有别的任务在跑时，Mika 自动退出并停掉后台服务（包括电脑连接和微信）。下一个定时任务照常准时运行；打开 Mika 就全部恢复。</string>
     <string name="plans_screen_off_unsupported">这台手机锁屏时不能自动运行（安卓 13 以下）。手机步骤会等你解锁后再做</string>
     <string name="plans_screen_off_unsupported_value">不支持</string>
+    <string name="plans_placement">归属位置</string>
+    <string name="plans_project">所属项目</string>
+    <string name="plans_choose_project">选择所属项目</string>
+    <string name="plans_no_project">不归属项目（独立对话）</string>
+    <string name="plans_nest_under_parent">挂到父对话下级</string>
+    <string name="plans_choose_parent">选择父对话</string>
+    <string name="plans_no_parent">不挂载（项目顶层）</string>
+    <string name="plans_selected_parent">已选父对话</string>
 </resources>

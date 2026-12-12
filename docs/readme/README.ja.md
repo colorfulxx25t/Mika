@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ 6d96cde7318e -->
+<!-- translated-from: README.md @ 013aec37d28b -->
 
 <div align="center">
 
@@ -10,9 +10,9 @@
 
 アプリの操作、ウェブ検索、コードの実行、画像や動画の生成、電話の応答と発信、スマホのデータの読み書きまでこなします。作業は見えないバックグラウンド画面で進むので、その間もスマホはいつもどおり使えます。
 
-<a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/badge/APK%20%E3%82%92%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="APK をダウンロード" /></a> <a href="#3-ステップで始める"><img src="https://img.shields.io/badge/3%20ステップで始める-↓-555?style=for-the-badge" alt="3 ステップで始める" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/ドキュメント-ガイド-555?style=for-the-badge" alt="ドキュメント" /></a>
+<a href="https://github.com/colorfulxx25t/Mika/releases/latest"><img src="https://img.shields.io/badge/APK%20%E3%82%92%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="APK をダウンロード" /></a> <a href="#3-ステップで始める"><img src="https://img.shields.io/badge/3%20ステップで始める-↓-555?style=for-the-badge" alt="3 ステップで始める" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/ドキュメント-ガイド-555?style=for-the-badge" alt="ドキュメント" /></a>
 
-<a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89&color=2ea043" alt="ダウンロード数" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=%E3%83%90%E3%83%BC%E3%82%B8%E3%83%A7%E3%83%B3" alt="バージョン" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-Kotlin%20デイリー%2Fウィークリー%201位-555" alt="Trendshift" /></a>
+<a href="https://github.com/colorfulxx25t/Mika"><img src="https://img.shields.io/github/stars/colorfulxx25t/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/colorfulxx25t/Mika/releases"><img src="https://img.shields.io/github/downloads/colorfulxx25t/Mika/total?label=%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89&color=2ea043" alt="ダウンロード数" /></a> <a href="https://github.com/colorfulxx25t/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/colorfulxx25t/Mika?include_prereleases&label=%E3%83%90%E3%83%BC%E3%82%B8%E3%83%A7%E3%83%B3" alt="バージョン" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-Kotlin%20デイリー%2Fウィークリー%201位-555" alt="Trendshift" /></a>
 
 <sub>オープンソースで無料 · サーバーなし · Root 不要</sub>
 
@@ -99,14 +99,14 @@
 
 ## 3 ステップで始める
 
-1. **インストール**：[Releases](https://github.com/wangzan101/Mika/releases/latest) から APK をダウンロード。
+1. **インストール**：[Releases](https://github.com/colorfulxx25t/Mika/releases/latest) から APK をダウンロード。
 2. **モデルをつなぐ**：設定 › モデル で API キーを入力するか、ChatGPT・xAI・OpenRouter のアカウントでそのままログイン（[モデルとログイン](../models.en.md)）。モデルの料金はプロバイダーの価格どおりにかかり、Mika 自体は無料です。
 3. **スマホのアプリを操作させたいとき**：設定の「Set up phone control」ウィザードに沿って、ワイヤレスデバッグを一度だけペアリング（[セットアップガイド](../setup-guide.en.md)）。チャット、ウェブ、ファイル処理だけならこの手順は不要です。
 
 あとは話しかけてみてください：「明日の朝 9:40 と 10:00 にアラームをセットして」。
 
 > 💡 パソコンが手元にあるなら、この一文をパソコンの AI エージェントに送れば、代わりにセットアップしてくれます：<br/>
-> `https://github.com/wangzan101/Mika/blob/main/docs/install-with-agent.en.md の手順に従って、USB で接続している Android スマホに Mika をインストールしてください。`
+> `https://github.com/colorfulxx25t/Mika/blob/main/docs/install-with-agent.en.md の手順に従って、USB で接続している Android スマホに Mika をインストールしてください。`
 
 ## ほかにも
 
@@ -145,7 +145,7 @@ API キーなしで、ChatGPT（Plus / Pro）、xAI / Grok、OpenRouter のア�
 
 ## 対応スマホ
 
-チャット、ウェブ、ファイルは Android 10 から使えます。アプリの操作には Android 12 が必要で、**Android 14 以降を推奨**します。自分のスマホで動くか不安なら、設定 › 詳細設定 › 復旧と修復 › **互換性セルフチェック** を実行してください。1 分ほどで終わり、結果はワンタップで[私たちに送れます](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml)。
+チャット、ウェブ、ファイルは Android 10 から使えます。アプリの操作には Android 12 が必要で、**Android 14 以降を推奨**します。自分のスマホで動くか不安なら、設定 › 詳細設定 › 復旧と修復 › **互換性セルフチェック** を実行してください。1 分ほどで終わり、結果はワンタップで[私たちに送れます](https://github.com/colorfulxx25t/Mika/issues/new?template=device-report.yml)。
 
 <details>
 <summary>詳しい動作環境</summary>
@@ -178,7 +178,7 @@ API キーなしで、ChatGPT（Plus / Pro）、xAI / Grok、OpenRouter のア�
 
 **アプリは日本語に対応している？** はい。画面は日本語のほか英語、アラビア語、ペルシア語、簡体字中国語、繁体字中国語、韓国語、スペイン語、ポルトガル語、ロシア語、インドネシア語、トルコ語、ベトナム語に対応し、システムの言語に合わせて切り替わります（設定 › 言語と外観 でも変更可）。Mika には日本語で話しかけて大丈夫です。内蔵のアプリ・サイト知識は中国語で書かれていますが、モデルは問題なく読めます。
 
-**アップデートはどこから？** このリポジトリの [Releases](https://github.com/wangzan101/Mika/releases) だけで公開しています。アプリの「Mika について › アップデートを確認」からもそのまま更新できます。
+**アップデートはどこから？** このリポジトリの [Releases](https://github.com/colorfulxx25t/Mika/releases) だけで公開しています。アプリの「Mika について › アップデートを確認」からもそのまま更新できます。
 
 ほかの質問と回答は [FAQ](../faq.en.md) にあります。
 
@@ -208,28 +208,10 @@ flowchart LR
 
 - **ドキュメント**：すべてのドキュメントとおすすめの読む順番は[ドキュメント一覧](../README.en.md)へ
 - **コミュニティ**：[X のグループチャット](https://x.com/i/chat/group_join/g2116926829198246025/48B52j5svL)に参加できます。WeChat で作者に連絡するには、アプリの「Mika について › 作者に連絡」にある QR コードを読み取ってください（友達申請に「Mika」と書いてください）
-- **作者をフォロー**：X [@wangzan101](https://x.com/wangzan101)
-- **問題を報告**：[Issue を作成](https://github.com/wangzan101/Mika/issues/new/choose)。アプリの「Mika について › フィードバックを送信」から診断情報を添えられます
+- **問題を報告**：[Issue を作成](https://github.com/colorfulxx25t/Mika/issues/new/choose)。アプリの「Mika について › フィードバックを送信」から診断情報を添えられます
 - **貢献する**：いちばん気軽なのは、アプリやサイトの使い方の知識を書き足すこと（プレーンテキストで、コードは不要）。コードでの貢献も歓迎します。[コントリビューションガイド](../../.github/CONTRIBUTING.md)をご覧ください
 
 <p align="center">⭐ Mika が時間を節約してくれたら、Star を付けてより多くの人に見つけてもらいましょう。</p>
-
-## Star History
-
-<a href="https://star-history.com/#wangzan101/Mika&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
-  </picture>
-</a>
-
-## コントリビューター
-
-Mika に関わってくれたすべての方に感謝します：
-
-<a href="https://github.com/wangzan101/Mika/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="Contributors" />
-</a>
 
 ## ライセンス
 

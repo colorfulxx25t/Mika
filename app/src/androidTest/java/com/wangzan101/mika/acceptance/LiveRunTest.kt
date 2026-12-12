@@ -140,8 +140,6 @@ class LiveRunTest {
         }
         // 配置要有用途在用,否则会被当作没人用清掉:没指定主模型时就用刚存的这条
         (main ?: saved)?.let { check(store.choose(ModelRole.Main, RoleChoice.Model(it))) { "cannot assign $it" } }
-        // 看图主模型:看图用主模型
-        if (args.getString("liveVision") == "true") store.choose(ModelRole.Vision, RoleChoice.SameAsMain)
     }
 
     @Test

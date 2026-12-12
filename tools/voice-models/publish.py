@@ -18,6 +18,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -313,7 +314,11 @@ def upload(packs, cache, tag, run=subprocess.run, clobber=False, log=lambda line
         for pack in packs:
             for entry in pack["files"]:
                 link = Path(staging) / asset_name(pack["id"], entry["name"])
-                os.symlink(cached_path(cache, pack, entry).resolve(), link)
+                src = cached_path(cache, pack, entry).resolve()
+                try:
+                    os.symlink(src, link)
+                except OSError:
+                    shutil.copy2(src, link)
                 staged.append(link)
         log(f"upload  {len(staged)} files to {tag}")
         done = run(asset_upload_args(tag, staged, clobber))

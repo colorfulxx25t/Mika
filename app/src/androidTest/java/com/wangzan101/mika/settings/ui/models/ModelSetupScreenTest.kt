@@ -128,30 +128,26 @@ class ModelSetupScreenTest {
         compose.onNodeWithTag("context-main").assertDoesNotExist()
         // 服务商一组不再有小标题(b8d40cd4),直接看每家一行
         compose.onNodeWithTag("provider-DeepSeek").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("已连接 · 2 个模型 · 主模型、轻量模型在用").performScrollTo().assertIsDisplayed()
-        // 轻量卡「用主模型」下面也写着主模型名,所以只在主模型卡里找
+        compose.onNodeWithText("已连接 · 2 个模型 · 主模型在用").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("role-main").performScrollTo().assertTextContains("deepseek-chat", substring = true)
         // 表单收起,留一个入口
         compose.onNodeWithTag("setup-test").assertDoesNotExist()
         compose.onNodeWithText(ModelsCopy.ADD_PROVIDER).performScrollTo().performClick()
         compose.onNodeWithTag("provider-通义千问").performScrollTo().performClick()
-        compose.onNodeWithTag("role-vision").performScrollTo().performClick()
+        compose.onNodeWithTag("role-main").performScrollTo().performClick()
         compose.onNodeWithTag("setup-next").assertIsEnabled().performClick()
-        assertEquals(listOf("open form", "provider p2", "role Vision", "next"), calls)
+        assertEquals(listOf("open form", "provider p2", "role Main", "next"), calls)
     }
 
-    @Test fun settingsPageShowsAllThreeRolesWithoutBottomButton() {
-        show(connected(RoleChoices(main = "c1", vision = RoleChoice.Off, light = RoleChoice.SameAsMain)), onboarding = false)
+    @Test fun settingsPageShowsMainRoleWithoutBottomButton() {
+        show(connected(RoleChoices(main = "c1")), onboarding = false)
         compose.onNodeWithText(ModelsCopy.TITLE).assertIsDisplayed()
         compose.onNodeWithText(ModelsCopy.LEAD).assertDoesNotExist()
         // 改动当场生效,左上角返回就行
         compose.onNodeWithTag("setup-next").assertDoesNotExist()
         ModelRole.entries.forEach { compose.onNodeWithText(ModelsCopy.roleLabel(it)).assertIsDisplayed() }
-        compose.onNodeWithText(ModelsCopy.OFF).assertIsDisplayed()
-        compose.onNodeWithText(ModelsCopy.OFF_NOTE).assertIsDisplayed()
-        compose.onNodeWithText(ModelsCopy.SAME_AS_MAIN).assertIsDisplayed()
-        compose.onNodeWithTag("role-light").performClick()
-        assertEquals(listOf("role Light"), calls)
+        compose.onNodeWithTag("role-main").performClick()
+        assertEquals(listOf("role Main"), calls)
     }
 
     @Test fun settingsShowsSelectedTtsModelInTheSameRoleCardStyle() {
@@ -338,7 +334,7 @@ class ModelSetupScreenTest {
         save.assertIsEnabled().performClick()
         compose.runOnIdle {
             assertEquals(1_000_000, store.modelFor(ModelRole.Main)!!.capabilities.contextTokens)
-            assertEquals(600_000, store.modelFor(ModelRole.Light)!!.capabilities.compactionTriggerTokens)
+            assertEquals(600_000, store.modelFor(ModelRole.Main)!!.capabilities.compactionTriggerTokens)
         }
         open.performScrollTo().performClick()
         trigger.assertTextContains("600000")
@@ -351,27 +347,6 @@ class ModelSetupScreenTest {
         compose.onNodeWithText("重置").performScrollTo().performClick()
         save.performClick()
         compose.runOnIdle { assertEquals(null, store.provider(provider.id)!!.contextSettings["m"]) }
-    }
-
-    @Test fun visionPickerOffersSameAsMainAndOffAndListsEveryModel() {
-        val picked = mutableListOf<String>()
-        compose.setContent {
-            MikaTheme {
-                RolePickerContent(
-                    connected(RoleChoices(main = "c1", vision = RoleChoice.Off)), ModelRole.Vision,
-                    RolePickerActions(pick = { p, m -> picked += "$p $m" }, choose = { picked += "$it" }),
-                    onBack = {},
-                )
-            }
-        }
-        compose.onNodeWithText(ModelsCopy.VISION_SAME_NOTE).assertIsDisplayed()
-        compose.onNodeWithText(ModelsCopy.SAME_AS_MAIN).performClick()
-        compose.onNodeWithText(ModelsCopy.OFF).performClick()
-        compose.onNodeWithText("DeepSeek").assertIsDisplayed()
-        // 不按能力置灰
-        compose.onNodeWithText("deepseek-coder").assertIsEnabled().performClick()
-        compose.onNodeWithText("qwen-long").performScrollTo().performClick()
-        assertEquals(listOf("${RoleChoice.SameAsMain}", "${RoleChoice.Off}", "p1 deepseek-coder", "p2 qwen-long"), picked)
     }
 
     @Test fun chatPickerShowsAllModelsRegardlessOfTtsMarks() {
@@ -399,13 +374,6 @@ class ModelSetupScreenTest {
         compose.onNodeWithText("fishaudio/drama-3-int4").assertIsDisplayed()
     }
 
-    @Test fun lightPickerOffersOnlySameAsMain() {
-        compose.setContent { MikaTheme { RolePickerContent(connected(), ModelRole.Light, RolePickerActions(), onBack = {}) } }
-        compose.onNodeWithText(ModelsCopy.LIGHT_SAME_NOTE).assertIsDisplayed()
-        compose.onNodeWithText(ModelsCopy.OFF).assertDoesNotExist()
-        compose.onNodeWithText(ModelsCopy.roleHint(ModelRole.Light)).assertIsDisplayed()
-    }
-
     @Test fun pickerFiltersWhenThereAreManyModels() {
         val many = qwen.copy(models = (1..9).map { ListedModel("qwen-$it") })
         val ui = ModelSetupUi(form, providers = listOf(deepseek, many), configs = listOf(main), roles = RoleChoices(main = "c1"))
@@ -422,7 +390,7 @@ class ModelSetupScreenTest {
         compose.setContent {
             MikaTheme {
                 ProviderDetailContent(
-                    connected(RoleChoices(main = "c1", vision = RoleChoice.Model("c2")))
+                    connected(RoleChoices(main = "c2"))
                         .copy(providerKeyMap = mapOf(qwen.id to listOf("sk-qwen-0123456789"))),
                     qwen, ProviderDetailActions(showAll = { got += "all" }), onBack = {},
                 )
@@ -433,7 +401,7 @@ class ModelSetupScreenTest {
         compose.onNodeWithText("sk-qwen-…6789").performScrollTo().assertIsDisplayed()
         // 在用的排最前,只放 3 个;Key 卡和用量卡在上面,模型要先滚到
         compose.onNodeWithTag("model-qwen-vl-max").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(ModelsCopy.roleName(ModelRole.Vision)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(ModelsCopy.roleName(ModelRole.Main)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("model-qwen-max").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("model-qwen-plus").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("model-qwen-turbo").assertDoesNotExist()
@@ -441,13 +409,13 @@ class ModelSetupScreenTest {
         assertEquals(listOf("all"), got)
         // 删除前说清会影响哪个用途
         compose.onNodeWithText(ModelsCopy.DELETE).performScrollTo().performClick()
-        compose.awaitOne(ModelsCopy.deleteBody(listOf(ModelRole.Vision)), inDialog = true).assertIsDisplayed()
+        compose.awaitOne(ModelsCopy.deleteBody(listOf(ModelRole.Main)), inDialog = true).assertIsDisplayed()
     }
 
     @Test fun providerRetestConfirmsOneNamedModelBeforeCallingIt() {
         val provider = deepseek.copy(models = emptyList())
         val second = main.copy(id = "c3", model = "deepseek-other")
-        val ui = connected(RoleChoices(main = main.id, light = RoleChoice.Model(second.id))).copy(
+        val ui = connected(RoleChoices(main = main.id)).copy(
             providers = listOf(provider, qwen), configs = listOf(main, second),
         )
         val tested = mutableListOf<String>()
@@ -478,9 +446,9 @@ class ModelSetupScreenTest {
         }
         compose.onNodeWithTag("model-deepseek-coder").performClick()
         compose.awaitOne(ModelsCopy.useAsSubtitle("DeepSeek")).assertIsDisplayed()
-        compose.awaitOne(ModelsCopy.roleName(ModelRole.Vision)).performClick()
+        compose.awaitOne(ModelsCopy.roleName(ModelRole.Main)).performClick()
         compose.waitForIdle()
-        assertEquals(listOf("Vision deepseek-coder"), used)
+        assertEquals(listOf("Main deepseek-coder"), used)
     }
 
     @Test fun useAsSheetMarksTheCurrentRole() {
@@ -524,7 +492,7 @@ class ModelSetupScreenTest {
         compose.setContent {
             MikaTheme {
                 AllModelsContent(
-                    connected(RoleChoices(main = "c1", vision = RoleChoice.Model("c2"))), qwen,
+                    connected(RoleChoices(main = "c1")), qwen,
                     ProviderDetailActions(refresh = { got += "refresh" }), onBack = {},
                 )
             }

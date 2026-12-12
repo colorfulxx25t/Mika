@@ -468,9 +468,13 @@ class WechatStoreTest {
         // 重新打开后绑定依然持久化生效
         val reopened = WechatStore(dir, cipher)
         assertEquals("parent-daily", reopened.ownerThreadId())
-        // 目标对话被删后自动解绑,避免写入墓碑对话
+        // 目标对话被删后自动解绑并清空挂起队列,避免写入墓碑对话或卡死轮询
+        reopened.journal("pending-on-deleted", peer, "待处理消息")
+        assertEquals(1, reopened.pending().size)
         reopened.onConversationDeleted("parent-daily")
         assertEquals(null, reopened.ownerThreadId())
+        assertTrue(reopened.pending().isEmpty())
+        assertTrue(WechatStore(dir, cipher).pending().isEmpty())
     }
 
     /** 改绑到新目标对话:机主的挂起消息与来源登记同步迁移,ownerThread 流跟着更新。 */

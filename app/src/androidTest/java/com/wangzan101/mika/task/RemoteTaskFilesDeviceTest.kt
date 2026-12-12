@@ -47,8 +47,6 @@ class RemoteTaskFilesDeviceTest {
         var exported: Uri? = null
         try {
             testTasks.modelFactory = { _, _ -> model }
-            testTasks.lightModelFactory = { _, _ -> null }
-            testTasks.visionModelFactory = { _, _ -> null }
             receipt.delete()
             if (!usb) ui.runOnIdle { app.mcp.setUsbEnabled(true) }
             ui.waitUntil(20_000) { app.mcp.state.value is McpServerState.Listening }
@@ -126,8 +124,6 @@ class RemoteTaskFilesDeviceTest {
         } finally {
             if (!usb) ui.runOnIdle { app.mcp.setUsbEnabled(false) }
             testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-            testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-            testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
             receipt.delete()
             exported?.let { app.contentResolver.delete(it, null, null) }
             app.conversations.delete(usedConversation)

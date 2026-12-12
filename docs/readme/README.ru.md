@@ -1,4 +1,4 @@
-<!-- translated-from: README.md @ 6d96cde7318e -->
+<!-- translated-from: README.md @ 013aec37d28b -->
 <div align="center">
 
 <img src="../media/logo.png" alt="Mika" width="88" />
@@ -9,9 +9,9 @@
 
 Он работает с приложениями, ищет в интернете, запускает код, создаёт картинки и видео, принимает и совершает звонки, читает и записывает данные телефона. Всё это происходит на скрытом фоновом экране, так что вы продолжаете пользоваться телефоном как обычно.
 
-<a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Скачать APK" /></a> <a href="#начните-в-три-шага"><img src="https://img.shields.io/badge/%D0%9D%D0%B0%D1%87%D0%B0%D1%82%D1%8C-↓-555?style=for-the-badge" alt="Начать" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/%D0%94%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0%D1%86%D0%B8%D1%8F-%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%BE-555?style=for-the-badge" alt="Документация" /></a>
+<a href="https://github.com/colorfulxx25t/Mika/releases/latest"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C%20APK-Android%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Скачать APK" /></a> <a href="#начните-в-три-шага"><img src="https://img.shields.io/badge/%D0%9D%D0%B0%D1%87%D0%B0%D1%82%D1%8C-↓-555?style=for-the-badge" alt="Начать" /></a> <a href="../README.en.md"><img src="https://img.shields.io/badge/%D0%94%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D0%B0%D1%86%D0%B8%D1%8F-%D0%A0%D1%83%D0%BA%D0%BE%D0%B2%D0%BE%D0%B4%D1%81%D1%82%D0%B2%D0%BE-555?style=for-the-badge" alt="Документация" /></a>
 
-<a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=downloads&color=2ea043" alt="загрузки" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=version" alt="версия" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: №1 среди Kotlin-репозиториев за день и за неделю" /></a>
+<a href="https://github.com/colorfulxx25t/Mika"><img src="https://img.shields.io/github/stars/colorfulxx25t/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/colorfulxx25t/Mika/releases"><img src="https://img.shields.io/github/downloads/colorfulxx25t/Mika/total?label=downloads&color=2ea043" alt="загрузки" /></a> <a href="https://github.com/colorfulxx25t/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/colorfulxx25t/Mika?include_prereleases&label=version" alt="версия" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-%231%20Kotlin%20daily%20%26%20weekly-555" alt="Trendshift: №1 среди Kotlin-репозиториев за день и за неделю" /></a>
 
 <sub>Открытый исходный код и бесплатно · Без сервера · Без root</sub>
 
@@ -98,14 +98,14 @@
 
 ## Начните в три шага
 
-1. **Установите**: скачайте APK из [Releases](https://github.com/wangzan101/Mika/releases/latest).
+1. **Установите**: скачайте APK из [Releases](https://github.com/colorfulxx25t/Mika/releases/latest).
 2. **Подключите модель**: в разделе Настройки › Модель введите API-ключ или просто войдите через аккаунт ChatGPT, xAI или OpenRouter ([модели и вход](../models.en.md)). Модели оплачиваются по ценам провайдера; сам Mika бесплатный.
 3. **Чтобы работать с приложениями на телефоне**: пройдите мастер «Настройка управления телефоном» в Настройках и один раз выполните сопряжение отладки по Wi-Fi на телефоне ([руководство по настройке](../setup-guide.en.md)). Пропустите этот шаг, если вам нужны только чат, интернет и файлы.
 
 Потом попробуйте сказать: «Поставь будильники на 9:40 и 10:00 завтра утром».
 
 > 💡 Есть под рукой компьютер? Отправьте это ИИ-агенту на нём, и он всё настроит за вас:<br/>
-> `Следуя https://github.com/wangzan101/Mika/blob/main/docs/install-with-agent.en.md, установи Mika на Android-телефон, подключённый по USB.`
+> `Следуя https://github.com/colorfulxx25t/Mika/blob/main/docs/install-with-agent.en.md, установи Mika на Android-телефон, подключённый по USB.`
 
 ## И это ещё не всё
 
@@ -144,7 +144,7 @@
 
 ## Какие телефоны подходят
 
-Чат, интернет и файлы работают начиная с Android 10; для работы с приложениями нужен Android 12, а **рекомендуется Android 14+**. Не уверены, потянет ли ваш телефон? Запустите Настройки › Дополнительно › Восстановление и ремонт › **Проверка совместимости**: это займёт около минуты, а [отправить нам результаты](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml) можно одним нажатием.
+Чат, интернет и файлы работают начиная с Android 10; для работы с приложениями нужен Android 12, а **рекомендуется Android 14+**. Не уверены, потянет ли ваш телефон? Запустите Настройки › Дополнительно › Восстановление и ремонт › **Проверка совместимости**: это займёт около минуты, а [отправить нам результаты](https://github.com/colorfulxx25t/Mika/issues/new?template=device-report.yml) можно одним нажатием.
 
 <details>
 <summary>Подробные требования</summary>
@@ -177,7 +177,7 @@
 
 **Есть ли приложение на русском?** Да. Интерфейс приложения доступен на русском, английском, арабском, персидском, упрощённом китайском, традиционном китайском, японском, корейском, испанском, португальском, индонезийском, турецком и вьетнамском, следует языку системы и переключается в разделе Настройки › Язык и оформление. Встроенные знания о приложениях и сайтах написаны на китайском, но это вас не ограничивает: модель прекрасно их понимает, а общаться с Mika можно по-русски.
 
-**Откуда приходят обновления?** Только из [Releases](https://github.com/wangzan101/Mika/releases) этого репозитория; обновиться можно и в приложении: О Mika › Проверить обновления.
+**Откуда приходят обновления?** Только из [Releases](https://github.com/colorfulxx25t/Mika/releases) этого репозитория; обновиться можно и в приложении: О Mika › Проверить обновления.
 
 Больше ответов — в [FAQ](../faq.en.md).
 
@@ -206,28 +206,10 @@ flowchart LR
 
 - **Документация**: все документы и рекомендуемый порядок чтения — в [оглавлении документации](../README.en.md)
 - **Сообщество**: присоединяйтесь к [групповому чату в X](https://x.com/i/chat/group_join/g2116926829198246025/48B52j5svL); чтобы связаться с автором в WeChat, отсканируйте QR-код в приложении: О Mika › Связаться с автором (упомяните Mika в запросе)
-- **Следите за автором**: X [@wangzan101](https://x.com/wangzan101)
-- **Сообщить о проблеме**: [создайте issue](https://github.com/wangzan101/Mika/issues/new/choose); в приложении через О Mika › Отправить отзыв можно приложить диагностику
+- **Сообщить о проблеме**: [создайте issue](https://github.com/colorfulxx25t/Mika/issues/new/choose); в приложении через О Mika › Отправить отзыв можно приложить диагностику
 - **Участие**: проще всего начать с добавления знаний об использовании какого-нибудь приложения или сайта (обычный текст, код не нужен); вклад в код тоже приветствуется, см. [руководство для участников](../../.github/CONTRIBUTING.md)
 
 <p align="center">⭐ Если Mika экономит вам время, поставьте звезду — так его найдёт больше людей.</p>
-
-## Star History
-
-<a href="https://star-history.com/#wangzan101/Mika&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
-  </picture>
-</a>
-
-## Участники
-
-Спасибо всем, кто помогает создавать Mika:
-
-<a href="https://github.com/wangzan101/Mika/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="Участники" />
-</a>
 
 ## Лицензия
 

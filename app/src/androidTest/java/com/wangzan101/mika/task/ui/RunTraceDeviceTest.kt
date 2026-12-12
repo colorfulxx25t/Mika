@@ -74,8 +74,6 @@ class RunTraceDeviceTest {
                         model.complete(system + " fixture".repeat(5_000), messages, tools)
                 }
                 testTasks.modelFactory = { _, _ -> fixture }
-                testTasks.lightModelFactory = { _, _ -> null }
-                testTasks.visionModelFactory = { _, _ -> null }
                 // A fresh install starts on the optional setup page above the chat.
                 compose.waitForIdle()
                 if (compose.onAllNodesWithContentDescription("菜单").fetchSemanticsNodes().isEmpty()) {
@@ -130,8 +128,6 @@ class RunTraceDeviceTest {
                 app.detailedTraces.setEnabled(previous)
                 app.detailedTraces.setLimitMiB(previousLimit)
                 testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-                testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-                testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
             }
         }
     }

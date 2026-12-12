@@ -44,8 +44,6 @@ class InlineScreenControlDeviceTest {
             saved = prefs.map { (file, key) -> ctx.getSharedPreferences(file, Context.MODE_PRIVATE).let { if (it.contains(key)) it.getBoolean(key, false) else null } }
             prefs.forEach { (file, key) -> ctx.getSharedPreferences(file, Context.MODE_PRIVATE).edit().putBoolean(key, true).commit() }
             testTasks.modelFactory = { _, _ -> model }
-            testTasks.lightModelFactory = { _, _ -> null }
-            testTasks.visionModelFactory = { _, _ -> null }
             DeviceSupport.shell()
             DeviceSupport.service()
         }
@@ -55,8 +53,6 @@ class InlineScreenControlDeviceTest {
                 DeviceSupport.pollUntil(20_000) { true.takeIf { DeviceTaskState.run(id) == null } }
             }
             testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-            testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-            testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
             prefs.forEachIndexed { i, (file, key) ->
                 ctx.getSharedPreferences(file, Context.MODE_PRIVATE).edit().apply {
                     saved.getOrNull(i)?.let { putBoolean(key, it) } ?: remove(key)

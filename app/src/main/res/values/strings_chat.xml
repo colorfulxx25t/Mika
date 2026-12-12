@@ -341,4 +341,10 @@
     <string name="chat_edited_resend">Resend</string>
     <string name="chat_resend_edited_title">Resend edited message</string>
     <string name="chat_hide_edits">Hide edits</string>
+    <string name="drawer_badge_wechat">WeChat</string>
+    <string name="drawer_badge_plan">Plan</string>
+    <string name="drawer_move_to_project">Move to project</string>
+    <string name="drawer_no_project_standalone">No project (standalone)</string>
+    <string name="drawer_delete_children_notice">Will also delete %1$d child chat(s).</string>
+    <string name="chat_untitled">Untitled</string>
 </resources>

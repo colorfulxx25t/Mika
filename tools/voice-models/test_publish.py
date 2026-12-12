@@ -262,9 +262,10 @@ class UploadTest(unittest.TestCase):
                 publish.upload_args(tag)
 
     def test_asset_upload_args_name_files_by_asset(self):
-        argv = publish.asset_upload_args("voice-models-v1", [Path("/s/demo-int8--model.onnx")])
+        staged = Path("/s/demo-int8--model.onnx")
+        argv = publish.asset_upload_args("voice-models-v1", [staged])
         self.assertEqual(argv[:4], ["gh", "release", "upload", "voice-models-v1"])
-        self.assertIn("/s/demo-int8--model.onnx", argv)
+        self.assertIn(str(staged), argv)
 
     def test_upload_refuses_existing_release_that_is_not_prerelease(self):
         gh = FakeGh(view={"isPrerelease": False, "tagName": "voice-models-v1"})

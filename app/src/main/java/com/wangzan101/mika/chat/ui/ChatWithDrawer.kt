@@ -410,8 +410,9 @@ fun ChatWithDrawer(
                         runCatching { TriggerRuntime.list(context).map { it.threadId }.toSet() }.getOrDefault(emptySet())
                     } else emptySet()
                 }
-                val isZh = uiLocale().language == "zh"
-                val sections = remember(all, current, others, deleted, projects, wechatThreadId, planThreadIds, isZh) {
+                val wechatBadge = stringResource(R.string.drawer_badge_wechat)
+                val planBadge = stringResource(R.string.drawer_badge_plan)
+                val sections = remember(all, current, others, deleted, projects, wechatThreadId, planThreadIds, wechatBadge, planBadge) {
                     drawerSections(
                         all.filter { it.id !in deleted },
                         current,
@@ -422,8 +423,8 @@ fun ChatWithDrawer(
                         wechatThreadId = wechatThreadId,
                         planThreadIds = planThreadIds,
                         parentResolver = vm::deskParentOf,
-                        wechatBadge = if (isZh) "微信" else "WeChat",
-                        planBadge = if (isZh) "计划" else "Plan",
+                        wechatBadge = wechatBadge,
+                        planBadge = planBadge,
                     )
                 }
                 // 归档视图里的行:按归档时间倒序,最近收起来的在前;副标题写清所属项目和归档了多久

@@ -29,6 +29,8 @@ class ScriptedModel : ChatModel {
     @Volatile var stopSummary: String = ""
     /** 核查的固定回答;默认通过。 */
     @Volatile var verdict: String = PASS
+    /** 结局判分的固定回答;为空时走 [SideCalls.reply] 默认空对象。 */
+    @Volatile var outcomeReply: String? = null
     /**
      * 从界面发起的任务在提议第一个工具调用时,会另问一次模型「用户是在讨论、要读还是要操作」;没配轻量模型时问的就是这个模型。
      * 默认固定回答 ACT(测试脚本都是操作任务),不占脚本也不计次;要测别的判断时改成 READ / DISCUSS,
@@ -43,6 +45,7 @@ class ScriptedModel : ChatModel {
             when {
                 SideCalls.isRole(system, "verifier") -> { verifierRequests.incrementAndGet(); return text(verdict) }
                 SideCalls.isRole(system, "stop_summary") -> { summaryRequests.incrementAndGet(); return text(stopSummary) }
+                SideCalls.isRole(system, "outcome_judge") -> return text(outcomeReply ?: SideCalls.reply(system))
                 // intent 设为 null 时判意图那一问交给测试来喂
                 SideCalls.isRole(system, "intent_gate") -> intent?.let { return text(it) }
                 else -> return text(SideCalls.reply(system))

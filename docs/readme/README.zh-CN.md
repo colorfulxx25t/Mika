@@ -1,18 +1,20 @@
-<!-- translated-from: README.md @ 6d96cde7318e -->
+<!-- translated-from: README.md @ 013aec37d28b -->
 
 <div align="center">
 
 <img src="../media/logo.png" alt="Mika" width="88" />
 
-# Mika
+# Mika（个人定制自用分支）
+
+> **个人自用分支**：基于 [wangzan101/Mika](https://github.com/wangzan101/Mika)（Apache-2.0）修改，采用单多模态主模型端到端架构，并加入项目父子树形折叠与级联删除、计划归属项目、微信通道合一等自用改动。本分支的更新检查与问题反馈均指向当前仓库，不向上游打扰。
 
 **住在你手机里的 AI 助手：说一句，它在后台把事办完。**
 
 操作 App、上网、跑代码、生成图片视频、接打电话、读写手机数据都行。它在一块看不见的后台屏上干活，你的手机照常用。
 
-<a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/badge/下载%20APK-安卓%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="下载 APK" /></a> <a href="#三步开始"><img src="https://img.shields.io/badge/三步开始-↓-555?style=for-the-badge" alt="三步开始" /></a> <a href="../README.md"><img src="https://img.shields.io/badge/文档-使用说明-555?style=for-the-badge" alt="文档" /></a>
+<a href="https://github.com/colorfulxx25t/Mika/releases"><img src="https://img.shields.io/badge/Releases-安卓%2010%2B-2ea043?style=for-the-badge&logo=android&logoColor=white" alt="Releases" /></a> <a href="#三步开始"><img src="https://img.shields.io/badge/三步开始-↓-555?style=for-the-badge" alt="三步开始" /></a> <a href="../README.md"><img src="https://img.shields.io/badge/文档-使用说明-555?style=for-the-badge" alt="文档" /></a>
 
-<a href="https://github.com/wangzan101/Mika"><img src="https://img.shields.io/github/stars/wangzan101/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a> <a href="https://github.com/wangzan101/Mika/releases"><img src="https://img.shields.io/github/downloads/wangzan101/Mika/total?label=%E4%B8%8B%E8%BD%BD&color=2ea043" alt="下载量" /></a> <a href="https://github.com/wangzan101/Mika/releases/latest"><img src="https://img.shields.io/github/v/release/wangzan101/Mika?include_prereleases&label=%E7%89%88%E6%9C%AC" alt="版本" /></a> <a href="https://trendshift.io/repositories/326940#achievements"><img src="https://img.shields.io/badge/Trendshift-Kotlin%20日榜%2F周榜第一-555" alt="Trendshift" /></a>
+<a href="https://github.com/colorfulxx25t/Mika"><img src="https://img.shields.io/github/stars/colorfulxx25t/Mika?style=flat&logo=github&label=Star&color=FFD700" alt="Star" /></a>
 
 <sub>开源免费 · 没有服务器 · 不用 Root</sub>
 
@@ -95,14 +97,14 @@
 
 ## 三步开始
 
-1. **安装**：从 [Releases](https://github.com/wangzan101/Mika/releases/latest) 下载 APK。
+1. **安装**：自行编译（`./gradlew -PdevInstall :app:assemblePerf`）或从本分支 [Releases](https://github.com/colorfulxx25t/Mika/releases) 下载 APK。
 2. **接上模型**：设置 › 模型，填一把 API Key，或者直接用 ChatGPT、xAI、OpenRouter 账号登录（[模型与登录](../models.md)）。模型按服务商的价格计费，Mika 本身不收钱。
 3. **要它操作 App**：跟着设置里的「设置手机操作」向导，在手机上配对一次无线调试（[设置指南](../setup-guide.md)）。只聊天、上网、处理文件可以跳过这步。
 
 然后试试说：「帮我订明早 9:40 和 10:00 的闹钟」。
 
 > 💡 手边有电脑？把下面这句话发给电脑上的 AI 助手，它会替你装好：<br/>
-> `请按 https://github.com/wangzan101/Mika/blob/main/docs/install-with-agent.md 的步骤，帮我把 Mika 安装到通过 USB 连着的安卓手机上。`
+> `请按 https://github.com/colorfulxx25t/Mika/blob/main/docs/install-with-agent.md 的步骤，帮我把 Mika 安装到通过 USB 连着的安卓手机上。`
 
 ## 还有这些
 
@@ -149,7 +151,7 @@
 
 ## 能在哪些手机上用
 
-安卓 10 起能聊天、上网、处理文件；操作 App 要安卓 12，**推荐安卓 14+**。不确定自己的手机行不行？设置 › 高级 › 恢复与修复 › **兼容性自检**，一分钟左右跑完，结果可以一键[反馈给我们](https://github.com/wangzan101/Mika/issues/new?template=device-report.yml)。
+安卓 10 起能聊天、上网、处理文件；操作 App 要安卓 12，**推荐安卓 14+**。不确定自己的手机行不行？设置 › 高级 › 恢复与修复 › **兼容性自检**，一分钟左右跑完，结果可以一键[反馈到本仓库](https://github.com/colorfulxx25t/Mika/issues/new?template=device-report.yml)。
 
 <details>
 <summary>详细要求</summary>
@@ -205,29 +207,8 @@ flowchart LR
 ## 社区与贡献
 
 - **文档**：全部文档和阅读顺序见[文档目录](../README.md)
-- **交流**：App 里「关于 › 联系作者」扫码加作者微信（请备注 Mika）；不用微信可以加入 [X 群聊](https://x.com/i/chat/group_join/g2116926829198246025/48B52j5svL)
-- **关注作者**：X [@wangzan101](https://x.com/wangzan101)
-- **反馈问题**：[提 Issue](https://github.com/wangzan101/Mika/issues/new/choose)，App 里「关于 › 反馈问题」可以附上诊断信息
-- **参与贡献**：门槛最低的是给某个 App 或网站补一份使用知识（纯文本，不用写代码）；也欢迎贡献代码，见[贡献指南](../../.github/CONTRIBUTING.zh-CN.md)
-
-<p align="center">⭐ 如果 Mika 帮你省了时间，点个 Star，让更多人找到它。</p>
-
-## Star History
-
-<a href="https://star-history.com/#wangzan101/Mika&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&theme=dark&v=20261125-2135" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=wangzan101/Mika&type=Date&v=20261125-2135" width="600" />
-  </picture>
-</a>
-
-## 贡献者
-
-感谢每一位参与 Mika 的人：
-
-<a href="https://github.com/wangzan101/Mika/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=wangzan101/Mika&max=100&columns=12" alt="Contributors" />
-</a>
+- **反馈问题**：[提 Issue](https://github.com/colorfulxx25t/Mika/issues/new/choose)，App 里「关于 › 反馈问题」可以附上诊断信息
+- **上游致谢**：本仓库基于 [wangzan101/Mika](https://github.com/wangzan101/Mika) 修改，定制版相关问题请直接在本仓库反馈
 
 ## 许可证
 

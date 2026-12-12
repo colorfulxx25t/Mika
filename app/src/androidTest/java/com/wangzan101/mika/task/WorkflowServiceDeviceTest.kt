@@ -52,8 +52,6 @@ class WorkflowServiceDeviceTest {
         store.load()
         assertFalse(app.taskState.busy.value)
         testTasks.modelFactory = { _, _ -> model }
-        testTasks.lightModelFactory = { _, _ -> model }
-        testTasks.visionModelFactory = { _, _ -> null }
         val template = store.saveTemplate(UUID.randomUUID().toString(), 0, "多步骤真机验证", listOf(
             WorkflowStep(title = "打开设置", instruction = "WORKFLOW_STEP_ONE 打开系统设置，不修改任何设置。"),
             WorkflowStep(title = "整理结果", instruction = "WORKFLOW_STEP_TWO 根据上一步结果写一句总结，不操作手机。")))
@@ -72,8 +70,6 @@ class WorkflowServiceDeviceTest {
             TaskService.cancel(context)
             pollUntil(10_000) { (!app.taskState.busy.value).takeIf { it } }
             testTasks.modelFactory = TaskEnvironment.defaultModelFactory
-            testTasks.lightModelFactory = TaskEnvironment.defaultLightModelFactory
-            testTasks.visionModelFactory = TaskEnvironment.defaultVisionModelFactory
             id?.let { runCatching { store.deleteRun(it) } }
             store.deleteTemplate(template.id, template.revision)
         }
